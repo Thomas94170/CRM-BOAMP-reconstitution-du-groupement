@@ -1,0 +1,211 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw, Search } from 'lucide-react';
+import { formatMontantEur, OperationBtpSummary, StadeOperation } from '@crm/shared';
+import { apiFetch } from '@/lib/api-client';
+
+const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = {
+  [StadeOperation.CONCOURS]: { label: 'CONCOURS', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  [StadeOperation.MOE_ATTRIBUE]: { label: 'MOE_ATTRIBUE', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  [StadeOperation.MOEX_ATTRIBUE]: { label: 'MOEX_ATTRIBUE', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  [StadeOperation.TRAVAUX_ATTRIBUES]: { label: 'TRAVAUX_ATTRIBUES', classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  [StadeOperation.CONCEPTION_REALISATION]: { label: 'CONCEPTION_REALISATION', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
+};
+
+export default function RadarPage() {
+  const [items, setItems] = useState<OperationBtpSummary[]>([]);
+  const [total, setTotal] = useState(0);
+  const [selected, setSelected] = useState<OperationBtpSummary | null>(null);
+  const [search, setSearch] = useState('');
+  const [codeDepartement, setCodeDepartement] = useState('');
+  const [stade, setStade] = useState('');
+  const [only5m, setOnly5m] = useState(false);
+  const [includeUnknownAmount, setIncludeUnknownAmount] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+
+  const loadOperations = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (search.trim()) params.set('search', search.trim());
+      if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
+      if (stade) params.set('stade', stade);
+      if (only5m) params.set('only5m', 'true');
+      if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
+
+      const data = await apiFetch<{ items: OperationBtpSummary[]; total: number }>(
+        `/operations?${params.toString()}`,
+      );
+      setItems(data.items);
+      setTotal(data.total);
+      if (data.items.length > 0 && !selected) {
+        setSelected(data.items[0]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [search, codeDepartement, stade, only5m, includeUnknownAmount, selected]);
+
+  useEffect(() => {
+    loadOperations();
+  }, [loadOperations]);
+
+  async function handleSyncBoamp() {
+    setSyncing(true);
+    try {
+      await apiFetch('/ingestion/boamp/sync?limit=25', { method: 'POST' });
+      await loadOperations();
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  return (
+    <div className="grid min-h-[calc(100vh-3.5rem)] grid-cols-1 lg:grid-cols-[240px_1fr_340px]">
+      {/* Sidebar Filtres (Prop 2B) */}
+      <aside className="border-r border-slate-200 bg-white p-5 space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">Filtres Radar</h2>
+          <span className="font-mono-tabular text-xs font-semibold text-slate-700">{total} ops</span>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-700">Recherche</label>
+          <div className="relative">
+            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Objet, acheteur, ville..."
+              className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2.5 text-xs outline-none focus:border-blue-600"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-700">Département</label>
+          <input
+            value={codeDepartement}
+            onChange={(e) => setCodeDepartement(e.target.value)}
+            placeholder="Ex: 21, 69, 75..."
+            className="font-mono-tabular w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-700">Stade</label>
+          <select
+            value={stade}
+            onChange={(e) => setStade(e.target.value)}
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
+          >
+            <option value="">Tous les stades</option>
+            {Object.values(StadeOperation).map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-2 border-t border-slate-100 pt-4">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <input type="checkbox" checked={only5m} onChange={(e) => setOnly5m(e.target.checked)} />
+            Uniquement &gt; 5 M€
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={includeUnknownAmount}
+              onChange={(e) => setIncludeUnknownAmount(e.target.checked)}
+            />
+            Inclure montants inconnus
+          </label>
+        </div>
+
+        <button
+          onClick={handleSyncBoamp}
+          disabled={syncing}
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+          {syncing ? 'Synchronisation...' : 'Synchroniser BOAMP'}
+        </button>
+      </aside>
+
+      {/* Liste centrale des OperationBTP */}
+      <section className="space-y-3 p-5">
+        {loading ? (
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            Chargement des opérations BTP...
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            Aucune opération trouvée. Cliquez sur « Synchroniser BOAMP » pour ingérer les premiers avis.
+          </div>
+        ) : (
+          items.map((op) => {
+            const badge = STADE_BADGE[op.stade];
+            const isSelected = selected?.id === op.id;
+            return (
+              <div
+                key={op.id}
+                onClick={() => setSelected(op)}
+                className={`cursor-pointer rounded-lg border bg-white p-4 transition ${
+                  isSelected ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
+                    {badge.label}
+                  </span>
+                  <span className="font-mono-tabular text-xs font-bold text-slate-900">
+                    {formatMontantEur(op.montantTotal)}
+                  </span>
+                </div>
+                <h3 className="mt-2 text-sm font-semibold text-slate-900">{op.objet}</h3>
+                <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+                  <span>{op.nomAcheteur}</span>
+                  {op.codeDepartement && <span className="font-mono-tabular">Dépt {op.codeDepartement}</span>}
+                  <span className="font-mono-tabular">{op.avisCount} avis</span>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      {/* Split Drawer Aperçu latéral (Prop 2B) */}
+      <aside className="border-l border-slate-200 bg-white p-5">
+        {selected ? (
+          <div className="space-y-4">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600">Aperçu Rapide</div>
+              <h3 className="mt-1 text-base font-bold text-slate-900">{selected.objet}</h3>
+              <p className="mt-1 text-xs text-slate-500">{selected.nomAcheteur}</p>
+            </div>
+
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Montant</span>
+                <span className="font-mono-tabular font-semibold">{formatMontantEur(selected.montantTotal)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Département</span>
+                <span className="font-mono-tabular">{selected.codeDepartement ?? 'N/A'}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">CPV</span>
+                <span className="font-mono-tabular">{selected.cpvCodes.join(', ') || 'N/A'}</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-400">Sélectionnez une opération pour afficher son aperçu.</div>
+        )}
+      </aside>
+    </div>
+  );
+}
