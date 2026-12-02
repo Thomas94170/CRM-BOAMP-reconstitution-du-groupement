@@ -1,4 +1,5 @@
-import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { StadeOperation } from '@crm/db';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { LoiMopMatcherService } from '../matching/loi-mop.matcher';
 import { MatchingService } from '../matching/matching.service';
@@ -11,8 +12,9 @@ import { DecpService } from './decp.service';
 const ELIGIBILITY_THRESHOLD_EUR = 5_000_000;
 
 @Injectable()
-export class IngestionService {
+export class IngestionService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(IngestionService.name);
+  private cronTimer: NodeJS.Timeout | null = null;
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
@@ -23,6 +25,45 @@ export class IngestionService {
     @Optional() @Inject(LoiMopMatcherService) private readonly loiMopMatcher?: LoiMopMatcherService,
     @Optional() @Inject(ValidationService) private readonly validationService?: ValidationService,
   ) {}
+
+  onModuleInit(): void {
+    if (process.env.ENABLE_BOAMP_CRON === 'true') {
+      const intervalMs = 6 * 60 * 60 * 1000;
+      this.cronTimer = setInterval(() => {
+        this.syncRecentBoamp(50).catch((err) =>
+          this.logger.warn(`Scheduled BOAMP sync failed: ${err instanceof Error ? err.message : String(err)}`),
+        );
+      }, intervalMs);
+    }
+  }
+
+  onModuleDestroy(): void {
+    if (this.cronTimer) {
+      clearInterval(this.cronTimer);
+      this.cronTimer = null;
+    }
+  }
+
+  async backfillUpstreamMoe(
+    months = 24,
+    pages = 3,
+  ): Promise<{ fetched: number; created: number; skipped: number }> {
+    let fetched = 0;
+    let created = 0;
+    let skipped = 0;
+
+    for (let page = 0; page < pages; page += 1) {
+      const batch = await this.boampClient.fetchMoeBackfill(months, 100, page * 100);
+      if (batch.length === 0) break;
+      const res = await this.ingestRawRecords(batch, true);
+      fetched += res.fetched;
+      created += res.created;
+      skipped += res.skipped;
+      if (batch.length < 100) break;
+    }
+
+    return { fetched, created, skipped };
+  }
 
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {
     const rawRecords = await this.boampClient.fetchBtpNotices(limit, 0);
@@ -48,6 +89,7 @@ export class IngestionService {
 
   async ingestRawRecords(
     rawRecords: Array<Record<string, unknown>>,
+    skipSecondaryLookup = false,
   ): Promise<{ fetched: number; created: number; skipped: number }> {
     let created = 0;
     let skipped = 0;
@@ -59,7 +101,7 @@ export class IngestionService {
         continue;
       }
 
-      const wasCreated = await this.ingestNormalizedNotice(normalized);
+      const wasCreated = await this.ingestNormalizedNotice(normalized, skipSecondaryLookup);
       if (wasCreated) created += 1;
       else skipped += 1;
     }
@@ -94,7 +136,7 @@ export class IngestionService {
     return null;
   }
 
-  async ingestNormalizedNotice(notice: NormalizedBoampNotice): Promise<boolean> {
+  async ingestNormalizedNotice(notice: NormalizedBoampNotice, skipSecondaryLookup = false): Promise<boolean> {
     const existing = await this.prisma.avisMarche.findUnique({
       where: { idweb: notice.idweb },
       select: { id: true },
@@ -130,8 +172,8 @@ export class IngestionService {
 
     let relatedOperationId = await this.findRelatedOperationId(notice);
     let reviewCandidate: Awaited<ReturnType<LoiMopMatcherService['findBestUpstreamMatch']>> = null;
-    if (!relatedOperationId && this.loiMopMatcher) {
-      const match = await this.loiMopMatcher.findBestUpstreamMatch({
+    if (!relatedOperationId && this.loiMopMatcher && notice.stade === StadeOperation.TRAVAUX_ATTRIBUES) {
+      let match = await this.loiMopMatcher.findBestUpstreamMatch({
         objet: notice.objet,
         nomAcheteur: notice.nomAcheteur,
         siretAcheteur: notice.siretAcheteur,
@@ -139,6 +181,31 @@ export class IngestionService {
         stade: notice.stade,
         vector,
       });
+
+      if (
+        !match &&
+        !skipSecondaryLookup &&
+        notice.stade === StadeOperation.TRAVAUX_ATTRIBUES &&
+        typeof this.boampClient.fetchUpstreamMoeForBuyer === 'function'
+      ) {
+        const fromDate = new Date(notice.datePublication);
+        fromDate.setMonth(fromDate.getMonth() - 24);
+        const upstreamRaw = await this.boampClient
+          .fetchUpstreamMoeForBuyer(notice.nomAcheteur, fromDate, notice.datePublication)
+          .catch(() => []);
+        if (upstreamRaw.length > 0) {
+          await this.ingestRawRecords(upstreamRaw, true);
+          match = await this.loiMopMatcher.findBestUpstreamMatch({
+            objet: notice.objet,
+            nomAcheteur: notice.nomAcheteur,
+            siretAcheteur: notice.siretAcheteur,
+            datePublication: notice.datePublication,
+            stade: notice.stade,
+            vector,
+          });
+        }
+      }
+
       if (match?.decision === 'AUTO_MERGE') {
         relatedOperationId = match.operationId;
       } else if (match?.decision === 'REVIEW') {

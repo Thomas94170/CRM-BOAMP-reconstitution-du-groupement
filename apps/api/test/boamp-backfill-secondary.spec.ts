@@ -1,0 +1,103 @@
+import { BoampClient } from '../src/ingestion/boamp.client';
+import { IngestionService } from '../src/ingestion/ingestion.service';
+import { LoiMopMatcherService } from '../src/matching/loi-mop.matcher';
+import { PrismaService } from '../src/prisma/prisma.service';
+
+describe('BOAMP Backfill (-24m) & Secondary Upstream Query (Ticket 04b)', () => {
+  it('queries secondary BOAMP upstream MOE notices for buyer when local DB has no match', async () => {
+    const fetchUpstreamSpy = jest.fn(async () => [
+      {
+        idweb: '25-MOE-SECONDARY',
+        nature: 'ATTRIBUTION',
+        objet: "Maîtrise d'œuvre construction gymnase",
+        nomacheteur: 'Ville de Dijon',
+        dateparution: '2025-06-01',
+        type_marche: ['SERVICES'],
+      },
+    ]);
+
+    const mockBoampClient = {
+      fetchUpstreamMoeForBuyer: fetchUpstreamSpy,
+      fetchMoeBackfill: jest.fn(async () => []),
+    } as unknown as BoampClient;
+
+    const createdAvis: string[] = [];
+    const mockPrisma = {
+      avisMarche: {
+        findUnique: jest.fn(async ({ where }: any) =>
+          createdAvis.includes(where.idweb) ? { id: 'existing' } : null,
+        ),
+        findFirst: jest.fn(async () => null),
+        create: jest.fn(async ({ data }: any) => {
+          createdAvis.push(data.idweb);
+          return { id: `avis_${createdAvis.length}` };
+        }),
+      },
+      operationBTP: {
+        create: jest.fn(async ({ data }: any) => {
+          createdAvis.push(data.avis.create.idweb);
+          return { id: 'op_moe_1', avis: [{ id: 'avis_1' }] };
+        }),
+        update: jest.fn(async () => ({})),
+      },
+    } as unknown as PrismaService;
+
+    const findMatchMock = jest
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        operationId: 'op_moe_1',
+        avisId: 'avis_1',
+        score: 0.85,
+        trgmScore: 0.85,
+        vectorScore: null,
+        decision: 'AUTO_MERGE',
+      });
+
+    const mockMatcher = { findBestUpstreamMatch: findMatchMock } as unknown as LoiMopMatcherService;
+    const service = new IngestionService(mockPrisma, mockBoampClient, undefined, undefined, undefined, mockMatcher);
+
+    await service.ingestRawRecords([
+      {
+        idweb: '26-TRAVAUX-1',
+        nature: 'ATTRIBUTION',
+        objet: 'Travaux construction gymnase',
+        nomacheteur: 'Ville de Dijon',
+        dateparution: '2026-11-15',
+        type_marche: ['TRAVAUX'],
+      },
+    ]);
+
+    expect(fetchUpstreamSpy).toHaveBeenCalledTimes(1);
+    expect(findMatchMock).toHaveBeenCalledTimes(2);
+    expect(createdAvis).toContain('25-MOE-SECONDARY');
+    expect(createdAvis).toContain('26-TRAVAUX-1');
+  });
+
+  it('backfills upstream MOE notices over 24 months via fetchMoeBackfill', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            idweb: '25-BACKFILL-1',
+            nature: 'ATTRIBUTION',
+            objet: 'Architecture extension école',
+            nomacheteur: 'Mairie de Beaune',
+            dateparution: '2025-03-10',
+          },
+        ],
+      }),
+    } as Response);
+
+    const client = new BoampClient();
+    const results = await client.fetchMoeBackfill(24, 50, 0);
+
+    expect(results).toHaveLength(1);
+    const calledUrl = String(fetchSpy.mock.calls[0][0]);
+    expect(calledUrl).toContain('dateparution');
+    expect(calledUrl).toContain('ATTRIBUTION');
+
+    fetchSpy.mockRestore();
+  });
+});
