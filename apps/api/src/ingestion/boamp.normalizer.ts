@@ -55,7 +55,12 @@ function extractAmount(record: Record<string, unknown>, donnees: Record<string, 
   return null;
 }
 
-export function inferStadeOperation(nature: string, objet: string, cpv: string[]): StadeOperation {
+export function inferStadeOperation(
+  nature: string,
+  objet: string,
+  cpv: string[],
+  typeMarche: string[] = [],
+): StadeOperation {
   const upperNature = nature.toUpperCase();
   const upperObjet = objet.toUpperCase();
 
@@ -64,7 +69,7 @@ export function inferStadeOperation(nature: string, objet: string, cpv: string[]
     return StadeOperation.CONCEPTION_REALISATION;
   }
 
-  const hasTravauxCpv = cpv.some((code) => code.startsWith('45'));
+  const hasTravauxCpv = cpv.some((code) => code.startsWith('45')) || typeMarche.includes('TRAVAUX');
   if (hasTravauxCpv) return StadeOperation.TRAVAUX_ATTRIBUES;
 
   const hasMoexHint = upperObjet.includes('MOEX') || upperObjet.includes('OPC');
@@ -82,7 +87,15 @@ export function normalizeBoampRecord(record: Record<string, unknown>): Normalize
   const nature = String(record.nature ?? record.type_avis ?? 'ATTRIBUTION').trim();
   const cpv = extractCpvList(record);
   const nomAcheteur = String(record.nomacheteur ?? record.acheteur ?? 'Acheteur non précisé').trim();
-  const siretAcheteur = record.siret_acheteur ? String(record.siret_acheteur).trim() : null;
+  const fnOrganisme = (donnees.FNSimple as Record<string, unknown> | undefined)?.organisme as
+    | Record<string, unknown>
+    | undefined;
+  const rawSiret = record.siret_acheteur ?? fnOrganisme?.codeIdentificationNational;
+  const siretAcheteur = rawSiret ? String(rawSiret).trim() : null;
+
+  const typeMarche = Array.isArray(record.type_marche)
+    ? record.type_marche.map((t) => String(t).toUpperCase())
+    : [];
 
   const deptRaw = record.code_departement ?? record.departement;
   const codeDepartement = Array.isArray(deptRaw)
@@ -97,7 +110,7 @@ export function normalizeBoampRecord(record: Record<string, unknown>): Normalize
   const datePublication = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
 
   const montant = extractAmount(record, donnees);
-  const stade = inferStadeOperation(nature, objet, cpv);
+  const stade = inferStadeOperation(nature, objet, cpv, typeMarche);
 
   return {
     idweb,
