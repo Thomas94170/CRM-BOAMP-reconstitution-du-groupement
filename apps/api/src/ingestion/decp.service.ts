@@ -1,0 +1,114 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+
+export interface DecpRecordInput {
+  uid: string;
+  acheteurId?: string | null;
+  acheteurNom?: string | null;
+  numeroConsultation?: string | null;
+  numeroLot?: string | null;
+  objetLot?: string | null;
+  montant?: number | null;
+  titulaireNom?: string | null;
+  titulaireSiret?: string | null;
+}
+
+const ELIGIBILITY_THRESHOLD_EUR = 5_000_000;
+
+@Injectable()
+export class DecpService {
+  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+
+  async ingestDecpRecords(records: DecpRecordInput[]): Promise<{
+    processed: number;
+    matchedLots: number;
+    promotedOperations: number;
+  }> {
+    let matchedLots = 0;
+    const touchedOperationIds = new Set<string>();
+    const previouslyEligible = new Set<string>();
+
+    for (const rec of records) {
+      if (!rec.uid) continue;
+
+      const operation = await this.findMatchingOperation(rec);
+      if (!operation) continue;
+
+      if (operation.eligible5m) {
+        previouslyEligible.add(operation.id);
+      }
+
+      await this.prisma.lot.upsert({
+        where: { decpUid: rec.uid },
+        update: {
+          numeroLot: rec.numeroLot ?? null,
+          intitule: rec.objetLot ?? 'Lot sans intitulé',
+          montant: rec.montant ?? null,
+          titulaireNom: rec.titulaireNom ?? null,
+          titulaireSiret: rec.titulaireSiret ?? null,
+        },
+        create: {
+          operationId: operation.id,
+          decpUid: rec.uid,
+          numeroLot: rec.numeroLot ?? null,
+          intitule: rec.objetLot ?? 'Lot sans intitulé',
+          montant: rec.montant ?? null,
+          titulaireNom: rec.titulaireNom ?? null,
+          titulaireSiret: rec.titulaireSiret ?? null,
+        },
+      });
+
+      matchedLots += 1;
+      touchedOperationIds.add(operation.id);
+    }
+
+    let promotedOperations = 0;
+    for (const operationId of touchedOperationIds) {
+      const lots = await this.prisma.lot.findMany({
+        where: { operationId },
+      });
+
+      const sumLots = lots.reduce((acc, l) => acc + (l.montant ?? 0), 0);
+      const montantTotal = sumLots > 0 ? sumLots : null;
+      const eligible5m = montantTotal !== null && montantTotal >= ELIGIBILITY_THRESHOLD_EUR;
+
+      await this.prisma.operationBTP.update({
+        where: { id: operationId },
+        data: { montantTotal, eligible5m },
+      });
+
+      if (eligible5m && !previouslyEligible.has(operationId)) {
+        promotedOperations += 1;
+      }
+    }
+
+    return {
+      processed: records.length,
+      matchedLots,
+      promotedOperations,
+    };
+  }
+
+  private async findMatchingOperation(rec: DecpRecordInput) {
+    if (rec.acheteurId && rec.numeroConsultation) {
+      const exact = await this.prisma.operationBTP.findFirst({
+        where: {
+          siretAcheteur: rec.acheteurId,
+          avis: { some: { numeroConsultation: rec.numeroConsultation } },
+        },
+      });
+      if (exact) return exact;
+    }
+
+    if (rec.acheteurNom && rec.objetLot) {
+      return this.prisma.operationBTP.findFirst({
+        where: {
+          nomAcheteur: { contains: rec.acheteurNom, mode: 'insensitive' },
+          objet: { contains: rec.objetLot, mode: 'insensitive' },
+        },
+      });
+    }
+
+    return null;
+  }
+}

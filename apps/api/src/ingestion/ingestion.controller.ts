@@ -1,14 +1,24 @@
-import { Controller, HttpCode, HttpStatus, Inject, Post, Query } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Query } from '@nestjs/common';
+import { DecpRecordInput, DecpService } from './decp.service';
 import { IngestionService } from './ingestion.service';
 
 @Controller('ingestion')
 export class IngestionController {
-  constructor(@Inject(IngestionService) private readonly ingestionService: IngestionService) {}
+  constructor(
+    @Inject(IngestionService) private readonly ingestionService: IngestionService,
+    @Inject(DecpService) private readonly decpService: DecpService,
+  ) {}
 
   @Post('boamp/sync')
   @HttpCode(HttpStatus.OK)
   async syncBoamp(@Query('limit') limitRaw?: string) {
     const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
     return this.ingestionService.syncRecentBoamp(limit);
+  }
+
+  @Post('decp/ingest')
+  @HttpCode(HttpStatus.OK)
+  async ingestDecp(@Body() body: { records: DecpRecordInput[] }) {
+    return this.decpService.ingestDecpRecords(body.records ?? []);
   }
 }

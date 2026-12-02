@@ -73,6 +73,9 @@ export class OperationsService {
           avis: {
             select: { cpv: true },
           },
+          _count: {
+            select: { lots: true },
+          },
         },
       }),
     ]);
@@ -89,6 +92,7 @@ export class OperationsService {
       eligible5m: op.eligible5m,
       dateNotification: op.dateNotification ? op.dateNotification.toISOString() : null,
       avisCount: op.avis.length,
+      lotsCount: op._count?.lots ?? 0,
       cpvCodes: Array.from(new Set(op.avis.flatMap((a) => a.cpv))),
       createdAt: op.createdAt.toISOString(),
     }));
@@ -111,6 +115,17 @@ export class OperationsService {
             nomAcheteur: true,
             datePublication: true,
             montant: true,
+          },
+        },
+        lots: {
+          orderBy: { numeroLot: 'asc' },
+          select: {
+            id: true,
+            numeroLot: true,
+            intitule: true,
+            montant: true,
+            titulaireNom: true,
+            titulaireSiret: true,
           },
         },
       },

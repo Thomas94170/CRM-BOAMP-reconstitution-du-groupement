@@ -20,8 +20,8 @@ export default function RadarPage() {
   const [search, setSearch] = useState('');
   const [codeDepartement, setCodeDepartement] = useState('');
   const [stade, setStade] = useState('');
-  const [only5m, setOnly5m] = useState(false);
-  const [includeUnknownAmount, setIncludeUnknownAmount] = useState(true);
+  const [only5m, setOnly5m] = useState(true);
+  const [includeUnknownAmount, setIncludeUnknownAmount] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
 
@@ -32,7 +32,7 @@ export default function RadarPage() {
       if (search.trim()) params.set('search', search.trim());
       if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
       if (stade) params.set('stade', stade);
-      if (only5m) params.set('only5m', 'true');
+      params.set('only5m', String(only5m));
       if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
 
       const data = await apiFetch<{ items: OperationBtpSummary[]; total: number }>(
@@ -40,13 +40,11 @@ export default function RadarPage() {
       );
       setItems(data.items);
       setTotal(data.total);
-      if (data.items.length > 0 && !selected) {
-        setSelected(data.items[0]);
-      }
+      setSelected((prev) => prev ?? data.items[0] ?? null);
     } finally {
       setLoading(false);
     }
-  }, [search, codeDepartement, stade, only5m, includeUnknownAmount, selected]);
+  }, [search, codeDepartement, stade, only5m, includeUnknownAmount]);
 
   useEffect(() => {
     loadOperations();
@@ -169,6 +167,7 @@ export default function RadarPage() {
                 <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
                   <span>{op.nomAcheteur}</span>
                   {op.codeDepartement && <span className="font-mono-tabular">Dépt {op.codeDepartement}</span>}
+                  <span className="font-mono-tabular">{op.lotsCount} lots</span>
                   <span className="font-mono-tabular">{op.avisCount} avis</span>
                 </div>
               </div>
