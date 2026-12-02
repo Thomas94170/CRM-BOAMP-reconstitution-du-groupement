@@ -8,6 +8,7 @@ export interface ListOperationsQuery {
   pageSize?: number;
   codeDepartement?: string;
   stade?: StadeOperation;
+  famille?: string;
   cpv?: string;
   search?: string;
   only5m?: boolean;
@@ -34,6 +35,9 @@ export class OperationsService {
     }
     if (query.stade) {
       where.stade = query.stade;
+    }
+    if (query.famille?.trim()) {
+      where.famille = query.famille.trim().toUpperCase();
     }
     if (query.search) {
       const term = query.search.trim();

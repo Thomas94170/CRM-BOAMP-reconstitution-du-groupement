@@ -161,6 +161,33 @@ export interface RapprochementCandidatSummary {
   };
 }
 
+export type EstimatedPotential = 'POTENTIEL_5M' | 'TRANCHE_FNS';
+
+export function estimateOperationPotential(input: {
+  montantTotal: number | null | undefined;
+  famille: string | null | undefined;
+  stade: string;
+  cpvCodes?: string[];
+}): EstimatedPotential | null {
+  if (input.montantTotal !== null && input.montantTotal !== undefined) {
+    return null;
+  }
+
+  const famille = input.famille?.trim().toUpperCase();
+  const isTravaux =
+    input.stade === StadeOperation.TRAVAUX_ATTRIBUES ||
+    input.stade === StadeOperation.CONCEPTION_REALISATION ||
+    (input.cpvCodes ?? []).some((code) => code.startsWith('45'));
+
+  if (famille === 'JOUE' && isTravaux) {
+    return 'POTENTIEL_5M';
+  }
+  if (famille === 'FNS') {
+    return 'TRANCHE_FNS';
+  }
+  return null;
+}
+
 export function formatMontantEur(montant: number | null | undefined): string {
   if (montant === null || montant === undefined) return 'Non renseigné';
   return new Intl.NumberFormat('fr-FR', {

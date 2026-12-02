@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { RefreshCw, Search } from 'lucide-react';
-import { formatMontantEur, OperationBtpSummary, StadeOperation } from '@crm/shared';
+import { estimateOperationPotential, formatMontantEur, OperationBtpSummary, StadeOperation } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
 
 const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = {
@@ -14,6 +14,11 @@ const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = 
   [StadeOperation.CONCEPTION_REALISATION]: { label: 'CONCEPTION_REALISATION', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
 };
 
+const POTENTIAL_BADGE = {
+  POTENTIEL_5M: { label: 'Potentiel > 5 M€', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
+  TRANCHE_FNS: { label: '90 k€ – Seuil UE', classes: 'bg-amber-50 text-amber-700 border-amber-200' },
+} as const;
+
 const RADAR_STORAGE_KEY = 'crm_radar_filters_v1';
 
 interface RadarFiltersState {
@@ -21,6 +26,7 @@ interface RadarFiltersState {
   search: string;
   codeDepartement: string;
   stade: string;
+  famille: string;
   only5m: boolean;
   includeUnknownAmount: boolean;
 }
@@ -30,6 +36,7 @@ const DEFAULT_FILTERS: RadarFiltersState = {
   search: '',
   codeDepartement: '',
   stade: '',
+  famille: '',
   only5m: false,
   includeUnknownAmount: false,
 };
@@ -45,6 +52,7 @@ function loadSavedFilters(): RadarFiltersState {
       search: typeof parsed.search === 'string' ? parsed.search : '',
       codeDepartement: typeof parsed.codeDepartement === 'string' ? parsed.codeDepartement : '',
       stade: typeof parsed.stade === 'string' ? parsed.stade : '',
+      famille: typeof parsed.famille === 'string' ? parsed.famille : '',
       only5m: typeof parsed.only5m === 'boolean' ? parsed.only5m : false,
       includeUnknownAmount:
         typeof parsed.includeUnknownAmount === 'boolean' ? parsed.includeUnknownAmount : false,
@@ -64,6 +72,7 @@ export default function RadarPage() {
   const [search, setSearch] = useState(DEFAULT_FILTERS.search);
   const [codeDepartement, setCodeDepartement] = useState(DEFAULT_FILTERS.codeDepartement);
   const [stade, setStade] = useState(DEFAULT_FILTERS.stade);
+  const [famille, setFamille] = useState(DEFAULT_FILTERS.famille);
   const [only5m, setOnly5m] = useState(DEFAULT_FILTERS.only5m);
   const [includeUnknownAmount, setIncludeUnknownAmount] = useState(DEFAULT_FILTERS.includeUnknownAmount);
   const [loading, setLoading] = useState(true);
@@ -76,6 +85,7 @@ export default function RadarPage() {
     setSearch(saved.search);
     setCodeDepartement(saved.codeDepartement);
     setStade(saved.stade);
+    setFamille(saved.famille);
     setOnly5m(saved.only5m);
     setIncludeUnknownAmount(saved.includeUnknownAmount);
     setHydrated(true);
@@ -89,6 +99,7 @@ export default function RadarPage() {
         search,
         codeDepartement,
         stade,
+        famille,
         only5m,
         includeUnknownAmount,
       };
@@ -96,7 +107,7 @@ export default function RadarPage() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [hydrated, page, search, codeDepartement, stade, only5m, includeUnknownAmount]);
+  }, [hydrated, page, search, codeDepartement, stade, famille, only5m, includeUnknownAmount]);
 
   const loadOperations = useCallback(async () => {
     setLoading(true);
@@ -108,6 +119,7 @@ export default function RadarPage() {
       if (search.trim()) params.set('search', search.trim());
       if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
       if (stade) params.set('stade', stade);
+      if (famille) params.set('famille', famille);
       params.set('only5m', String(only5m));
       if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
 
@@ -127,7 +139,7 @@ export default function RadarPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, codeDepartement, stade, only5m, includeUnknownAmount]);
+  }, [page, search, codeDepartement, stade, famille, only5m, includeUnknownAmount]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -211,6 +223,23 @@ export default function RadarPage() {
           </select>
         </div>
 
+        <div className="space-y-2">
+          <label className="block text-xs font-semibold text-slate-700">Famille BOAMP</label>
+          <select
+            value={famille}
+            onChange={(e) => {
+              setPage(1);
+              setFamille(e.target.value);
+            }}
+            className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
+          >
+            <option value="">Toutes les familles</option>
+            <option value="JOUE">JOUE (Marchés européens)</option>
+            <option value="FNS">FNS (90 k€ à seuil UE)</option>
+            <option value="MAPA">MAPA (&lt; 90 k€)</option>
+          </select>
+        </div>
+
         <div className="space-y-2 border-t border-slate-100 pt-4">
           <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
             <input
@@ -280,6 +309,7 @@ export default function RadarPage() {
             {items.map((op) => {
               const badge = STADE_BADGE[op.stade];
               const isSelected = selected?.id === op.id;
+              const potential = estimateOperationPotential(op);
               return (
                 <div
                   key={op.id}
@@ -289,13 +319,20 @@ export default function RadarPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
                         {badge.label}
                       </span>
                       {op.famille && (
                         <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
                           {op.famille}
+                        </span>
+                      )}
+                      {potential && (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${POTENTIAL_BADGE[potential].classes}`}
+                        >
+                          {POTENTIAL_BADGE[potential].label}
                         </span>
                       )}
                     </div>
@@ -360,6 +397,20 @@ export default function RadarPage() {
                 <span className="text-slate-500">Montant</span>
                 <span className="font-mono-tabular font-semibold">{formatMontantEur(selected.montantTotal)}</span>
               </div>
+              {(() => {
+                const potential = estimateOperationPotential(selected);
+                if (!potential) return null;
+                return (
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Potentiel estimé</span>
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${POTENTIAL_BADGE[potential].classes}`}
+                    >
+                      {POTENTIAL_BADGE[potential].label}
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="flex justify-between">
                 <span className="text-slate-500">Département</span>
                 <span className="font-mono-tabular">{selected.codeDepartement ?? 'N/A'}</span>
