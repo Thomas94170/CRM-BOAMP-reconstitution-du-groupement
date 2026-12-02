@@ -4,7 +4,6 @@ import { Test } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -25,36 +24,36 @@ describe('AuthModule & Guard (BudgetWhiz-aligned, Ticket 00)', () => {
   const refreshStore = new Map<string, { id: string; userId: string; tokenHash: string; expiresAt: Date; revokedAt: Date | null }>();
 
   const mockPrisma = {
-    $connect: vi.fn(),
-    $disconnect: vi.fn(),
+    $connect: jest.fn(),
+    $disconnect: jest.fn(),
     user: {
-      findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
+      findUnique: jest.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
         if (where.email === mockUser.email || where.id === mockUser.id) return { ...mockUser };
         return null;
       }),
-      findFirst: vi.fn(async () => null),
-      update: vi.fn(async ({ data }: { data: { passwordHash?: string } }) => {
+      findFirst: jest.fn(async () => null),
+      update: jest.fn(async ({ data }: { data: { passwordHash?: string } }) => {
         if (data.passwordHash) mockUser.passwordHash = data.passwordHash;
         return mockUser;
       }),
     },
     refreshToken: {
-      create: vi.fn(async ({ data }: { data: { userId: string; tokenHash: string; expiresAt: Date } }) => {
+      create: jest.fn(async ({ data }: { data: { userId: string; tokenHash: string; expiresAt: Date } }) => {
         const rec = { id: `rt_${refreshStore.size + 1}`, ...data, revokedAt: null };
         refreshStore.set(data.tokenHash, rec);
         return rec;
       }),
-      findUnique: vi.fn(async ({ where }: { where: { tokenHash: string } }) => {
+      findUnique: jest.fn(async ({ where }: { where: { tokenHash: string } }) => {
         const rec = refreshStore.get(where.tokenHash);
         if (!rec) return null;
         return { ...rec, user: { ...mockUser } };
       }),
-      update: vi.fn(async ({ where, data }: { where: { id: string }; data: { revokedAt: Date } }) => {
+      update: jest.fn(async ({ where, data }: { where: { id: string }; data: { revokedAt: Date } }) => {
         for (const rec of refreshStore.values()) {
           if (rec.id === where.id) rec.revokedAt = data.revokedAt;
         }
       }),
-      updateMany: vi.fn(async ({ where, data }: { where: { userId: string; tokenHash?: string }; data: { revokedAt: Date } }) => {
+      updateMany: jest.fn(async ({ where, data }: { where: { userId: string; tokenHash?: string }; data: { revokedAt: Date } }) => {
         for (const rec of refreshStore.values()) {
           if (rec.userId === where.userId && (!where.tokenHash || rec.tokenHash === where.tokenHash)) {
             rec.revokedAt = data.revokedAt;
@@ -63,11 +62,11 @@ describe('AuthModule & Guard (BudgetWhiz-aligned, Ticket 00)', () => {
       }),
     },
     operationBTP: {
-      count: vi.fn(async () => 0),
-      findMany: vi.fn(async () => []),
+      count: jest.fn(async () => 0),
+      findMany: jest.fn(async () => []),
     },
     avisMarche: {
-      findUnique: vi.fn(async () => null),
+      findUnique: jest.fn(async () => null),
     },
   };
 

@@ -1,5 +1,4 @@
 import { StadeOperation } from '@crm/db';
-import { describe, expect, it, vi } from 'vitest';
 import { normalizeBoampRecord } from '../src/ingestion/boamp.normalizer';
 import { IngestionService } from '../src/ingestion/ingestion.service';
 import { BoampClient } from '../src/ingestion/boamp.client';
@@ -33,12 +32,12 @@ describe('BOAMP Normalizer & Idempotent Ingestion (Ticket 01)', () => {
 
     const mockPrisma = {
       avisMarche: {
-        findUnique: vi.fn(async ({ where }: { where: { idweb: string } }) =>
+        findUnique: jest.fn(async ({ where }: { where: { idweb: string } }) =>
           existingIds.has(where.idweb) ? { id: 'existing' } : null,
         ),
       },
       operationBTP: {
-        create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
           const avisCreate = (data.avis as { create: { idweb: string } }).create;
           existingIds.add(avisCreate.idweb);
           createdOps.push(data);
