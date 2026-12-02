@@ -84,10 +84,16 @@ jobs:
       - run: pnpm --filter @crm/shared build
       - run: pnpm --filter @crm/web build
       - name: Run Cypress E2E
-        uses: cypress-io/github-action@v6
-        with:
-          install: false
-          start: pnpm --filter @crm/web start
-          wait-on: http://localhost:3000/login
-          wait-on-timeout: 60
-          command: pnpm --filter @crm/web test:e2e
+        run: |
+          pnpm --filter @crm/web start >/tmp/next-ci.log 2>&1 &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/login >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          pnpm --filter @crm/web test:e2e
+          STATUS=$?
+          kill $SERVER_PID || true
+          exit $STATUS
