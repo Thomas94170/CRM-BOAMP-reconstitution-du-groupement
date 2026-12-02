@@ -1,4 +1,4 @@
-name: CI/CD — CRM GOAMP BTP
+name: CI — Lint, Build, Jest & Cypress
 
 on:
   push:
@@ -7,9 +7,47 @@ on:
     branches: [staging, main]
 
 jobs:
-  backend-jest:
-    name: Backend Build & Jest Tests
+  lint-and-schema:
+    name: Prisma Validate & Typecheck
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @crm/db exec prisma validate
+      - run: pnpm --filter @crm/shared build
+      - run: pnpm --filter @crm/db build
+      - run: pnpm --filter @crm/api lint
+      - run: pnpm --filter @crm/web lint
+
+  backend-jest:
+    name: Backend Build, Migrations & Jest
+    needs: lint-and-schema
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: crm
+          POSTGRES_PASSWORD: crm_password
+          POSTGRES_DB: crm_goamp_btp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://crm:crm_password@localhost:5432/crm_goamp_btp?schema=public
+      JWT_SECRET: ci-test-jwt-secret-min-32-chars
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,11 +61,13 @@ jobs:
       - run: pnpm db:generate
       - run: pnpm --filter @crm/shared build
       - run: pnpm --filter @crm/db build
+      - run: pnpm --filter @crm/db exec prisma migrate deploy
       - run: pnpm --filter @crm/api build
       - run: pnpm --filter @crm/api test
 
   frontend-cypress:
     name: Frontend Build & Cypress E2E
+    needs: lint-and-schema
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +80,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @crm/shared build
-      - run: pnpm --filter @crm/web lint
       - run: pnpm --filter @crm/web build
       - name: Run Cypress E2E
         uses: cypress-io/github-action@v6
