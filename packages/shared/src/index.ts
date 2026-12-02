@@ -123,6 +123,28 @@ export interface OperationBtpDetail {
   intervenants: IntervenantDetail[];
 }
 
+export interface RapprochementCandidatSummary {
+  id: string;
+  scoreHybride: number;
+  scoreTrgm: number;
+  scoreVector: number | null;
+  statut: string;
+  sourceOperation: {
+    id: string;
+    objet: string;
+    nomAcheteur: string;
+    stade: string;
+    montantTotal: number | null;
+  };
+  targetOperation: {
+    id: string;
+    objet: string;
+    nomAcheteur: string;
+    stade: string;
+    montantTotal: number | null;
+  };
+}
+
 export function formatMontantEur(montant: number | null | undefined): string {
   if (montant === null || montant === undefined) return 'Non renseigné';
   return new Intl.NumberFormat('fr-FR', {

@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { LoiMopMatcherService } from '../matching/loi-mop.matcher';
 import { MatchingService } from '../matching/matching.service';
+import { ValidationService } from '../matching/validation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BoampClient } from './boamp.client';
 import { normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
@@ -20,6 +21,7 @@ export class IngestionService {
     @Optional() @Inject(DecpService) private readonly decpService?: DecpService,
     @Optional() @Inject(EmbeddingsService) private readonly embeddingsService?: EmbeddingsService,
     @Optional() @Inject(LoiMopMatcherService) private readonly loiMopMatcher?: LoiMopMatcherService,
+    @Optional() @Inject(ValidationService) private readonly validationService?: ValidationService,
   ) {}
 
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {
@@ -127,6 +129,7 @@ export class IngestionService {
     };
 
     let relatedOperationId = await this.findRelatedOperationId(notice);
+    let reviewCandidate: Awaited<ReturnType<LoiMopMatcherService['findBestUpstreamMatch']>> = null;
     if (!relatedOperationId && this.loiMopMatcher) {
       const match = await this.loiMopMatcher.findBestUpstreamMatch({
         objet: notice.objet,
@@ -138,6 +141,8 @@ export class IngestionService {
       });
       if (match?.decision === 'AUTO_MERGE') {
         relatedOperationId = match.operationId;
+      } else if (match?.decision === 'REVIEW') {
+        reviewCandidate = match;
       }
     }
 
@@ -205,6 +210,16 @@ export class IngestionService {
 
     if (this.matchingService) {
       await this.matchingService.extractIntervenantsForOperation(targetOperationId);
+    }
+
+    if (reviewCandidate && this.validationService) {
+      await this.validationService.createCandidateIfNeeded({
+        sourceOperationId: targetOperationId,
+        targetOperationId: reviewCandidate.operationId,
+        scoreHybride: reviewCandidate.score,
+        scoreTrgm: reviewCandidate.trgmScore,
+        scoreVector: reviewCandidate.vectorScore,
+      });
     }
 
     return true;
