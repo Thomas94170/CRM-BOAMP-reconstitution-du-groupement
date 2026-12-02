@@ -17,5 +17,7 @@ export type {
   Entreprise,
   AgenceLocale,
   Contact,
+  Watchlist,
+  AlertNotification,
   RapprochementCandidat,
 } from '@prisma/client';

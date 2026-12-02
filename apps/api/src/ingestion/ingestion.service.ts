@@ -5,6 +5,7 @@ import { LoiMopMatcherService } from '../matching/loi-mop.matcher';
 import { MatchingService } from '../matching/matching.service';
 import { ValidationService } from '../matching/validation.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WatchlistsService } from '../watchlists/watchlists.service';
 import { BoampClient } from './boamp.client';
 import { normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
 import { DecpService } from './decp.service';
@@ -24,6 +25,7 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     @Optional() @Inject(EmbeddingsService) private readonly embeddingsService?: EmbeddingsService,
     @Optional() @Inject(LoiMopMatcherService) private readonly loiMopMatcher?: LoiMopMatcherService,
     @Optional() @Inject(ValidationService) private readonly validationService?: ValidationService,
+    @Optional() @Inject(WatchlistsService) private readonly watchlistsService?: WatchlistsService,
   ) {}
 
   onModuleInit(): void {
@@ -287,6 +289,10 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
         scoreTrgm: reviewCandidate.trgmScore,
         scoreVector: reviewCandidate.vectorScore,
       });
+    }
+
+    if (this.watchlistsService) {
+      await this.watchlistsService.evaluateOperation(targetOperationId);
     }
 
     return true;
