@@ -25,7 +25,7 @@ export class OperationsController {
       stade,
       cpv,
       search,
-      only5m: only5m === 'true',
+      only5m: only5m !== 'false',
       includeUnknownAmount: includeUnknownAmount === 'true',
     });
   }

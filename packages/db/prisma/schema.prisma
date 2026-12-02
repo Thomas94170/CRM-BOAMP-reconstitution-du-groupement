@@ -73,6 +73,7 @@ model OperationBTP {
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
   avis AvisMarche[]
+  lots Lot[]
 
   @@index([codeDepartement])
   @@index([stade])
@@ -82,27 +83,47 @@ model OperationBTP {
 }
 
 model AvisMarche {
-  id              String   @id @default(cuid())
-  idweb           String   @unique
-  operationId     String   @map("operation_id")
-  nature          String
-  objet           String
-  cpv             String[]
-  nomAcheteur     String   @map("nom_acheteur")
-  siretAcheteur   String?  @map("siret_acheteur")
-  codeDepartement String?  @map("code_departement")
-  lieuExecution   String?  @map("lieu_execution")
-  datePublication DateTime @map("date_publication")
-  montant         Float?
-  donneesRaw      Json     @map("donnees_raw")
-  embedding       Unsupported("vector(1536)")?
-  createdAt       DateTime @default(now()) @map("created_at")
+  id                 String   @id @default(cuid())
+  idweb              String   @unique
+  operationId        String   @map("operation_id")
+  numeroConsultation String?  @map("numero_consultation")
+  nature             String
+  objet              String
+  cpv                String[]
+  nomAcheteur        String   @map("nom_acheteur")
+  siretAcheteur      String?  @map("siret_acheteur")
+  codeDepartement    String?  @map("code_departement")
+  lieuExecution      String?  @map("lieu_execution")
+  datePublication    DateTime @map("date_publication")
+  montant            Float?
+  donneesRaw         Json     @map("donnees_raw")
+  embedding          Unsupported("vector(1536)")?
+  createdAt          DateTime @default(now()) @map("created_at")
 
   operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
 
   @@index([operationId])
+  @@index([numeroConsultation])
   @@index([nature])
   @@index([datePublication])
   @@index([siretAcheteur])
   @@map("avis_marches")
+}
+
+model Lot {
+  id              String   @id @default(cuid())
+  operationId     String   @map("operation_id")
+  decpUid         String   @unique @map("decp_uid")
+  numeroLot       String?  @map("numero_lot")
+  intitule        String
+  montant         Float?
+  titulaireNom    String?  @map("titulaire_nom")
+  titulaireSiret  String?  @map("titulaire_siret")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@index([operationId])
+  @@map("lots")
 }

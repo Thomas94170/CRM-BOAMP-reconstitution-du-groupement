@@ -39,8 +39,18 @@ export interface OperationBtpSummary {
   eligible5m: boolean;
   dateNotification: string | null;
   avisCount: number;
+  lotsCount: number;
   cpvCodes: string[];
   createdAt: string;
+}
+
+export interface LotDetail {
+  id: string;
+  numeroLot: string | null;
+  intitule: string;
+  montant: number | null;
+  titulaireNom: string | null;
+  titulaireSiret: string | null;
 }
 
 export interface AvisMarcheDetail {
@@ -68,6 +78,7 @@ export interface OperationBtpDetail {
   createdAt: Date;
   updatedAt: Date;
   avis: AvisMarcheDetail[];
+  lots: LotDetail[];
 }
 
 export function formatMontantEur(montant: number | null | undefined): string {
