@@ -17,6 +17,14 @@ export class IngestionController {
     return this.ingestionService.syncRecentBoamp(limit);
   }
 
+  @Post('boamp/backfill')
+  @HttpCode(HttpStatus.OK)
+  async backfillBoamp(@Query('months') monthsRaw?: string, @Query('pages') pagesRaw?: string) {
+    const months = Math.min(Math.max(Number(monthsRaw) || 24, 1), 36);
+    const pages = Math.min(Math.max(Number(pagesRaw) || 3, 1), 10);
+    return this.ingestionService.backfillUpstreamMoe(months, pages);
+  }
+
   @Post('decp/ingest')
   @HttpCode(HttpStatus.OK)
   async ingestDecp(@Body() body: IngestDecpDto) {
