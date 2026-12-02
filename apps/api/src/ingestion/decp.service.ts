@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { MatchingService } from '../matching/matching.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface DecpRecordInput {
@@ -17,7 +18,10 @@ const ELIGIBILITY_THRESHOLD_EUR = 5_000_000;
 
 @Injectable()
 export class DecpService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Optional() @Inject(MatchingService) private readonly matchingService?: MatchingService,
+  ) {}
 
   async ingestDecpRecords(records: DecpRecordInput[]): Promise<{
     processed: number;
@@ -79,6 +83,10 @@ export class DecpService {
 
       if (eligible5m && !previouslyEligible.has(operationId)) {
         promotedOperations += 1;
+      }
+
+      if (this.matchingService) {
+        await this.matchingService.extractIntervenantsForOperation(operationId);
       }
     }
 

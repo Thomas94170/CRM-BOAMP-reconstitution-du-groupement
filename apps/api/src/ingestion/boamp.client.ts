@@ -12,7 +12,8 @@ export class BoampClient {
     'https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records';
 
   async fetchBtpNotices(limit = 50, offset = 0): Promise<Array<Record<string, unknown>>> {
-    const where = "(code_cpv like '45%' OR code_cpv like '712%' OR code_cpv like '713%')";
+    const where =
+      "nature='ATTRIBUTION' AND (type_marche='TRAVAUX' OR search(objet, 'maîtrise d oeuvre') OR search(objet, 'architecture'))";
     const url = new URL(this.baseUrl);
     url.searchParams.set('where', where);
     url.searchParams.set('order_by', 'dateparution DESC');

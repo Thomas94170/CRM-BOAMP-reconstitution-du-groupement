@@ -1,0 +1,66 @@
+name: CD — Deploy Staging & Production
+
+on:
+  push:
+    branches: [staging, main]
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @crm/shared build
+      - run: pnpm --filter @crm/db build
+      - run: pnpm --filter @crm/api build
+      - run: pnpm --filter @crm/web build
+      - name: Trigger Staging Deploy Webhook (if configured)
+        env:
+          DEPLOY_HOOK: ${{ secrets.STAGING_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$DEPLOY_HOOK"
+          else
+            echo "STAGING_DEPLOY_WEBHOOK non configuré : build staging validé."
+          fi
+
+  deploy-production:
+    name: Deploy to Production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - run: pnpm --filter @crm/shared build
+      - run: pnpm --filter @crm/db build
+      - run: pnpm --filter @crm/api build
+      - run: pnpm --filter @crm/web build
+      - name: Trigger Production Deploy Webhook (if configured)
+        env:
+          DEPLOY_HOOK: ${{ secrets.PROD_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -n "$DEPLOY_HOOK" ]; then
+            curl -fsSL -X POST "$DEPLOY_HOOK"
+          else
+            echo "PROD_DEPLOY_WEBHOOK non configuré : build production validé."
+          fi

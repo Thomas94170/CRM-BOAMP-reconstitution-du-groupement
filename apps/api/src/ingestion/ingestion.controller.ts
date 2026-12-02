@@ -1,5 +1,6 @@
 import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Query } from '@nestjs/common';
-import { DecpRecordInput, DecpService } from './decp.service';
+import { DecpService } from './decp.service';
+import { IngestDecpDto } from './dto/ingest-decp.dto';
 import { IngestionService } from './ingestion.service';
 
 @Controller('ingestion')
@@ -18,7 +19,7 @@ export class IngestionController {
 
   @Post('decp/ingest')
   @HttpCode(HttpStatus.OK)
-  async ingestDecp(@Body() body: { records: DecpRecordInput[] }) {
+  async ingestDecp(@Body() body: IngestDecpDto) {
     return this.decpService.ingestDecpRecords(body.records ?? []);
   }
 }

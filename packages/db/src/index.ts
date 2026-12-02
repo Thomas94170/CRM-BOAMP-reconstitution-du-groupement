@@ -1,2 +1,2 @@
-export { PrismaClient, Prisma, UserRole, StadeOperation } from '@prisma/client';
-export type { User, RefreshToken, OperationBTP, AvisMarche, Lot } from '@prisma/client';
+export { PrismaClient, Prisma, UserRole, StadeOperation, RoleIntervenant, StatutVerification } from '@prisma/client';
+export type { User, RefreshToken, OperationBTP, AvisMarche, Lot, Intervenant } from '@prisma/client';
