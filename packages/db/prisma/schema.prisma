@@ -59,18 +59,34 @@ enum StadeOperation {
 }
 
 model OperationBTP {
-  id               String         @id @default(cuid())
-  objet            String
-  nomAcheteur      String         @map("nom_acheteur")
-  siretAcheteur    String?        @map("siret_acheteur")
-  codeDepartement  String?        @map("code_departement")
-  lieuExecution    String?        @map("lieu_execution")
-  stade            StadeOperation @default(MOE_ATTRIBUE)
-  montantTotal     Float?         @map("montant_total")
-  eligible5m       Boolean        @default(false) @map("eligible_5m")
-  dateNotification DateTime?      @map("date_notification")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  updatedAt        DateTime       @updatedAt @map("updated_at")
+  id                  String         @id @default(cuid())
+  objet               String
+  nomAcheteur         String         @map("nom_acheteur")
+  siretAcheteur       String?        @map("siret_acheteur")
+  codeDepartement     String?        @map("code_departement")
+  lieuExecution       String?        @map("lieu_execution")
+  stade               StadeOperation @default(MOE_ATTRIBUE)
+  montantTotal        Float?         @map("montant_total")
+  eligible5m          Boolean        @default(false) @map("eligible_5m")
+  dateNotification    DateTime?      @map("date_notification")
+  famille             String?
+  familleLibelle      String?        @map("famille_libelle")
+  typeProcedure       String?        @map("type_procedure")
+  procedureLibelle    String?        @map("procedure_libelle")
+  dateLimiteReponse   DateTime?      @map("date_limite_reponse")
+  dateFinDiffusion    DateTime?      @map("date_fin_diffusion")
+  dureeMois           Int?           @map("duree_mois")
+  dateDebutPrestation DateTime?      @map("date_debut_prestation")
+  urlAvis             String?        @map("url_avis")
+  urlProfilAcheteur   String?        @map("url_profil_acheteur")
+  contactNom          String?        @map("contact_nom")
+  contactFonction     String?        @map("contact_fonction")
+  contactEmail        String?        @map("contact_email")
+  contactTelephone    String?        @map("contact_telephone")
+  descripteurLibelles String[]       @default([]) @map("descripteur_libelles")
+  caracteristiques    String?
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
 
   avis         AvisMarche[]
   lots         Lot[]
@@ -97,6 +113,10 @@ model AvisMarche {
   lieuExecution      String?  @map("lieu_execution")
   datePublication    DateTime @map("date_publication")
   montant            Float?
+  famille            String?
+  urlAvis            String?  @map("url_avis")
+  dateLimiteReponse  DateTime? @map("date_limite_reponse")
+  annonceLie         String?  @map("annonce_lie")
   donneesRaw         Json     @map("donnees_raw")
   embedding          Unsupported("vector(1536)")?
   createdAt          DateTime @default(now()) @map("created_at")

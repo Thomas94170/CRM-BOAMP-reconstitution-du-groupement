@@ -38,6 +38,16 @@ export interface OperationBtpSummary {
   montantTotal: number | null;
   eligible5m: boolean;
   dateNotification: string | null;
+  famille: string | null;
+  familleLibelle: string | null;
+  procedureLibelle: string | null;
+  dateLimiteReponse: string | null;
+  urlAvis: string | null;
+  urlProfilAcheteur: string | null;
+  contactNom: string | null;
+  contactEmail: string | null;
+  contactTelephone: string | null;
+  descripteurLibelles: string[];
   avisCount: number;
   lotsCount: number;
   cpvCodes: string[];
@@ -66,12 +76,17 @@ export interface IntervenantDetail {
 export interface AvisMarcheDetail {
   id: string;
   idweb: string;
+  numeroConsultation: string | null;
   nature: string;
   objet: string;
   cpv: string[];
   nomAcheteur: string;
   datePublication: Date;
   montant: number | null;
+  famille: string | null;
+  urlAvis: string | null;
+  dateLimiteReponse: Date | null;
+  annonceLie: string | null;
 }
 
 export interface OperationBtpDetail {
@@ -85,6 +100,22 @@ export interface OperationBtpDetail {
   montantTotal: number | null;
   eligible5m: boolean;
   dateNotification: Date | null;
+  famille: string | null;
+  familleLibelle: string | null;
+  typeProcedure: string | null;
+  procedureLibelle: string | null;
+  dateLimiteReponse: Date | null;
+  dateFinDiffusion: Date | null;
+  dureeMois: number | null;
+  dateDebutPrestation: Date | null;
+  urlAvis: string | null;
+  urlProfilAcheteur: string | null;
+  contactNom: string | null;
+  contactFonction: string | null;
+  contactEmail: string | null;
+  contactTelephone: string | null;
+  descripteurLibelles: string[];
+  caracteristiques: string | null;
   createdAt: Date;
   updatedAt: Date;
   avis: AvisMarcheDetail[];

@@ -40,6 +40,33 @@ export class IngestionService {
     return { fetched: rawRecords.length, created, skipped };
   }
 
+  private async findRelatedOperationId(notice: NormalizedBoampNotice): Promise<string | null> {
+    if (typeof this.prisma.avisMarche.findFirst !== 'function') {
+      return null;
+    }
+
+    if (notice.annonceLie) {
+      const linked = await this.prisma.avisMarche.findFirst({
+        where: { idweb: notice.annonceLie },
+        select: { operationId: true },
+      });
+      if (linked) return linked.operationId;
+    }
+
+    if (notice.numeroConsultation) {
+      const sameConsult = await this.prisma.avisMarche.findFirst({
+        where: {
+          numeroConsultation: notice.numeroConsultation,
+          nomAcheteur: notice.nomAcheteur,
+        },
+        select: { operationId: true },
+      });
+      if (sameConsult) return sameConsult.operationId;
+    }
+
+    return null;
+  }
+
   async ingestNormalizedNotice(notice: NormalizedBoampNotice): Promise<boolean> {
     const existing = await this.prisma.avisMarche.findUnique({
       where: { idweb: notice.idweb },
@@ -51,38 +78,83 @@ export class IngestionService {
     }
 
     const eligible5m = notice.montant !== null && notice.montant >= ELIGIBILITY_THRESHOLD_EUR;
+    const avisCreateData = {
+      idweb: notice.idweb,
+      numeroConsultation: notice.numeroConsultation,
+      nature: notice.nature,
+      objet: notice.objet,
+      cpv: notice.cpv,
+      nomAcheteur: notice.nomAcheteur,
+      siretAcheteur: notice.siretAcheteur,
+      codeDepartement: notice.codeDepartement,
+      lieuExecution: notice.lieuExecution,
+      datePublication: notice.datePublication,
+      montant: notice.montant,
+      famille: notice.famille,
+      urlAvis: notice.urlAvis,
+      dateLimiteReponse: notice.dateLimiteReponse,
+      annonceLie: notice.annonceLie,
+      donneesRaw: notice.donneesRaw,
+    };
 
-    const createdOp = await this.prisma.operationBTP.create({
-      data: {
-        objet: notice.objet,
-        nomAcheteur: notice.nomAcheteur,
-        siretAcheteur: notice.siretAcheteur,
-        codeDepartement: notice.codeDepartement,
-        lieuExecution: notice.lieuExecution,
-        stade: notice.stade,
-        montantTotal: notice.montant,
-        eligible5m,
-        dateNotification: notice.datePublication,
-        avis: {
-          create: {
-            idweb: notice.idweb,
-            nature: notice.nature,
-            objet: notice.objet,
-            cpv: notice.cpv,
-            nomAcheteur: notice.nomAcheteur,
-            siretAcheteur: notice.siretAcheteur,
-            codeDepartement: notice.codeDepartement,
-            lieuExecution: notice.lieuExecution,
-            datePublication: notice.datePublication,
-            montant: notice.montant,
-            donneesRaw: notice.donneesRaw,
+    const relatedOperationId = await this.findRelatedOperationId(notice);
+
+    let targetOperationId: string;
+    if (relatedOperationId) {
+      await this.prisma.avisMarche.create({
+        data: {
+          ...avisCreateData,
+          operationId: relatedOperationId,
+        },
+      });
+      await this.prisma.operationBTP.update({
+        where: { id: relatedOperationId },
+        data: {
+          stade: notice.stade,
+          ...(notice.montant !== null ? { montantTotal: notice.montant, eligible5m } : {}),
+          ...(notice.lieuExecution ? { lieuExecution: notice.lieuExecution } : {}),
+          ...(notice.urlAvis ? { urlAvis: notice.urlAvis } : {}),
+        },
+      });
+      targetOperationId = relatedOperationId;
+    } else {
+      const createdOp = await this.prisma.operationBTP.create({
+        data: {
+          objet: notice.objet,
+          nomAcheteur: notice.nomAcheteur,
+          siretAcheteur: notice.siretAcheteur,
+          codeDepartement: notice.codeDepartement,
+          lieuExecution: notice.lieuExecution,
+          stade: notice.stade,
+          montantTotal: notice.montant,
+          eligible5m,
+          dateNotification: notice.datePublication,
+          famille: notice.famille,
+          familleLibelle: notice.familleLibelle,
+          typeProcedure: notice.typeProcedure,
+          procedureLibelle: notice.procedureLibelle,
+          dateLimiteReponse: notice.dateLimiteReponse,
+          dateFinDiffusion: notice.dateFinDiffusion,
+          dureeMois: notice.dureeMois,
+          dateDebutPrestation: notice.dateDebutPrestation,
+          urlAvis: notice.urlAvis,
+          urlProfilAcheteur: notice.urlProfilAcheteur,
+          contactNom: notice.contactNom,
+          contactFonction: notice.contactFonction,
+          contactEmail: notice.contactEmail,
+          contactTelephone: notice.contactTelephone,
+          descripteurLibelles: notice.descripteurLibelles,
+          caracteristiques: notice.caracteristiques,
+          avis: {
+            create: avisCreateData,
           },
         },
-      },
-    });
+      });
+      targetOperationId = createdOp.id;
+    }
 
     if (this.matchingService) {
-      await this.matchingService.extractIntervenantsForOperation(createdOp.id);
+      await this.matchingService.extractIntervenantsForOperation(targetOperationId);
     }
 
     return true;

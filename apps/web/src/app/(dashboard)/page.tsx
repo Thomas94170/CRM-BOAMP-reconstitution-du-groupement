@@ -289,9 +289,16 @@ export default function RadarPage() {
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
-                      {badge.label}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
+                        {badge.label}
+                      </span>
+                      {op.famille && (
+                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          {op.famille}
+                        </span>
+                      )}
+                    </div>
                     <span className="font-mono-tabular text-xs font-bold text-slate-900">
                       {formatMontantEur(op.montantTotal)}
                     </span>
@@ -300,6 +307,11 @@ export default function RadarPage() {
                   <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
                     <span>{op.nomAcheteur}</span>
                     {op.codeDepartement && <span className="font-mono-tabular">Dépt {op.codeDepartement}</span>}
+                    {op.dateLimiteReponse && (
+                      <span className="font-mono-tabular text-amber-700">
+                        Limite {new Date(op.dateLimiteReponse).toLocaleDateString('fr-FR')}
+                      </span>
+                    )}
                     <span className="font-mono-tabular">{op.lotsCount} lots</span>
                     <span className="font-mono-tabular">{op.avisCount} avis</span>
                   </div>
@@ -356,7 +368,66 @@ export default function RadarPage() {
                 <span className="text-slate-500">CPV</span>
                 <span className="font-mono-tabular">{selected.cpvCodes.join(', ') || 'N/A'}</span>
               </div>
+              {(selected.familleLibelle || selected.famille) && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Famille</span>
+                  <span className="text-right font-medium text-slate-800">
+                    {selected.familleLibelle ?? selected.famille}
+                  </span>
+                </div>
+              )}
+              {selected.procedureLibelle && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Procédure</span>
+                  <span className="text-right text-slate-800">{selected.procedureLibelle}</span>
+                </div>
+              )}
+              {selected.dateLimiteReponse && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Date limite</span>
+                  <span className="font-mono-tabular font-semibold text-amber-700">
+                    {new Date(selected.dateLimiteReponse).toLocaleDateString('fr-FR')}
+                  </span>
+                </div>
+              )}
+              {selected.contactNom && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Contact</span>
+                  <span className="text-right text-slate-800">{selected.contactNom}</span>
+                </div>
+              )}
+              {selected.contactEmail && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Email</span>
+                  <span className="truncate text-right text-slate-800">{selected.contactEmail}</span>
+                </div>
+              )}
             </div>
+
+            {(selected.urlAvis || selected.urlProfilAcheteur) && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {selected.urlAvis && (
+                  <a
+                    href={selected.urlAvis}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Avis BOAMP ↗
+                  </a>
+                )}
+                {selected.urlProfilAcheteur && (
+                  <a
+                    href={selected.urlProfilAcheteur}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    DCE / Acheteur ↗
+                  </a>
+                )}
+              </div>
+            )}
 
             <Link
               href={`/operations/${selected.id}`}

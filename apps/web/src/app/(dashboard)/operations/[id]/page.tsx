@@ -50,10 +50,20 @@ export default function OperationDetailPage() {
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
                 {operation.stade}
               </span>
+              {(operation.familleLibelle || operation.famille) && (
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                  {operation.familleLibelle ?? operation.famille}
+                </span>
+              )}
+              {operation.procedureLibelle && (
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-blue-700">
+                  {operation.procedureLibelle}
+                </span>
+              )}
               {operation.codeDepartement && (
                 <span className="font-mono-tabular text-xs text-slate-500">
                   Dépt {operation.codeDepartement} · {operation.lieuExecution ?? ''}
@@ -62,6 +72,34 @@ export default function OperationDetailPage() {
             </div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900">{operation.objet}</h1>
             <p className="text-xs text-slate-500">{operation.nomAcheteur}</p>
+            <div className="flex flex-wrap gap-3 pt-1 text-xs text-slate-600">
+              {operation.dateLimiteReponse && (
+                <span className="font-mono-tabular font-semibold text-amber-700">
+                  Date limite : {new Date(operation.dateLimiteReponse).toLocaleString('fr-FR')}
+                </span>
+              )}
+              {operation.dureeMois && <span className="font-mono-tabular">Durée : {operation.dureeMois} mois</span>}
+              {operation.urlAvis && (
+                <a
+                  href={operation.urlAvis}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-blue-600 hover:underline"
+                >
+                  Voir avis BOAMP ↗
+                </a>
+              )}
+              {operation.urlProfilAcheteur && (
+                <a
+                  href={operation.urlProfilAcheteur}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-blue-600 hover:underline"
+                >
+                  Profil acheteur / DCE ↗
+                </a>
+              )}
+            </div>
           </div>
 
           <div className="text-right">
@@ -99,6 +137,51 @@ export default function OperationDetailPage() {
           </button>
         </div>
       </div>
+
+      {(operation.contactNom ||
+        operation.contactEmail ||
+        operation.contactTelephone ||
+        operation.descripteurLibelles.length > 0 ||
+        operation.caracteristiques) && (
+        <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-2">
+          {(operation.contactNom || operation.contactEmail || operation.contactTelephone) && (
+            <div className="space-y-1 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Contact Acheteur (PRM)
+              </div>
+              {operation.contactNom && <div className="font-semibold text-slate-900">{operation.contactNom}</div>}
+              {operation.contactFonction && <div className="text-slate-600">{operation.contactFonction}</div>}
+              <div className="flex flex-wrap gap-3 pt-1 text-slate-700">
+                {operation.contactEmail && <span>{operation.contactEmail}</span>}
+                {operation.contactTelephone && <span className="font-mono-tabular">{operation.contactTelephone}</span>}
+              </div>
+            </div>
+          )}
+
+          {(operation.descripteurLibelles.length > 0 || operation.caracteristiques) && (
+            <div className="space-y-1.5 text-xs">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Descripteurs &amp; Périmètre
+              </div>
+              {operation.descripteurLibelles.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {operation.descripteurLibelles.map((lib) => (
+                    <span
+                      key={lib}
+                      className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                    >
+                      {lib}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {operation.caracteristiques && (
+                <p className="line-clamp-4 whitespace-pre-line text-slate-600">{operation.caracteristiques}</p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Contenu Onglet 1 : Grille 3 colonnes Intervenants (Prop 3B) */}
       {tab === 'equipe' && (
@@ -172,12 +255,30 @@ export default function OperationDetailPage() {
         <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
           {operation.avis.map((avis) => (
             <div key={avis.id} className="border-l-2 border-blue-600 pl-4 py-1">
-              <div className="flex items-center gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="font-mono-tabular font-semibold text-blue-600">{avis.idweb}</span>
                 <span className="font-semibold text-slate-900">{avis.nature}</span>
+                {avis.famille && (
+                  <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                    {avis.famille}
+                  </span>
+                )}
+                {avis.numeroConsultation && (
+                  <span className="font-mono-tabular text-slate-500">N° {avis.numeroConsultation}</span>
+                )}
                 <span className="font-mono-tabular text-slate-400">
                   {new Date(avis.datePublication).toLocaleDateString('fr-FR')}
                 </span>
+                {avis.urlAvis && (
+                  <a
+                    href={avis.urlAvis}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-blue-600 hover:underline"
+                  >
+                    BOAMP ↗
+                  </a>
+                )}
               </div>
               <div className="mt-1 text-xs text-slate-600">{avis.objet}</div>
             </div>
