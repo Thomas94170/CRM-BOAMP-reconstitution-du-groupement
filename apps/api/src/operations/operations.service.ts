@@ -193,6 +193,32 @@ export class OperationsService {
             },
           },
         },
+        contacts: {
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true,
+            operationId: true,
+            agenceLocaleId: true,
+            nomComplet: true,
+            poste: true,
+            email: true,
+            telephone: true,
+            linkedinUrl: true,
+            notes: true,
+            agenceLocale: {
+              select: {
+                id: true,
+                siret: true,
+                nomCommercial: true,
+                adresse: true,
+                codePostal: true,
+                commune: true,
+                codeDepartement: true,
+                estSiege: true,
+              },
+            },
+          },
+        },
       },
     });
 

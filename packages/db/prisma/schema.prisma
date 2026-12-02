@@ -91,6 +91,7 @@ model OperationBTP {
   avis              AvisMarche[]
   lots              Lot[]
   intervenants      Intervenant[]
+  contacts          Contact[]
   candidatsSource   RapprochementCandidat[] @relation("CandidatSource")
   candidatsTarget   RapprochementCandidat[] @relation("CandidatTarget")
 
@@ -222,10 +223,34 @@ model AgenceLocale {
 
   entreprise   Entreprise    @relation(fields: [entrepriseId], references: [id], onDelete: Cascade)
   intervenants Intervenant[]
+  contacts     Contact[]
 
   @@index([entrepriseId])
   @@index([codeDepartement])
   @@map("agences_locales")
+}
+
+model Contact {
+  id             String   @id @default(cuid())
+  operationId    String   @map("operation_id")
+  agenceLocaleId String?  @map("agence_locale_id")
+  nomComplet     String   @map("nom_complet")
+  poste          String?
+  email          String?
+  telephone      String?
+  linkedinUrl    String?  @map("linkedin_url")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  agenceLocale AgenceLocale? @relation(fields: [agenceLocaleId], references: [id], onDelete: SetNull)
+
+  @@index([operationId])
+  @@index([agenceLocaleId])
+  @@index([linkedinUrl])
+  @@index([email])
+  @@map("contacts")
 }
 
 enum StatutRapprochement {
