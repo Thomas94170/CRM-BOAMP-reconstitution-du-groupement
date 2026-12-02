@@ -85,6 +85,7 @@ jobs:
       - run: pnpm --filter @crm/web build
       - name: Run Cypress E2E
         run: |
+          pnpm --filter @crm/web exec cypress install
           pnpm --filter @crm/web start >/tmp/next-ci.log 2>&1 &
           SERVER_PID=$!
           for i in $(seq 1 30); do
