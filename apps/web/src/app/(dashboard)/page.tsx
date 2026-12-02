@@ -14,20 +14,89 @@ const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = 
   [StadeOperation.CONCEPTION_REALISATION]: { label: 'CONCEPTION_REALISATION', classes: 'bg-blue-50 text-blue-700 border-blue-200' },
 };
 
+const RADAR_STORAGE_KEY = 'crm_radar_filters_v1';
+
+interface RadarFiltersState {
+  page: number;
+  search: string;
+  codeDepartement: string;
+  stade: string;
+  only5m: boolean;
+  includeUnknownAmount: boolean;
+}
+
+const DEFAULT_FILTERS: RadarFiltersState = {
+  page: 1,
+  search: '',
+  codeDepartement: '',
+  stade: '',
+  only5m: false,
+  includeUnknownAmount: false,
+};
+
+function loadSavedFilters(): RadarFiltersState {
+  if (typeof window === 'undefined') return DEFAULT_FILTERS;
+  try {
+    const raw = window.localStorage.getItem(RADAR_STORAGE_KEY);
+    if (!raw) return DEFAULT_FILTERS;
+    const parsed = JSON.parse(raw) as Partial<RadarFiltersState>;
+    return {
+      page: typeof parsed.page === 'number' && parsed.page >= 1 ? parsed.page : 1,
+      search: typeof parsed.search === 'string' ? parsed.search : '',
+      codeDepartement: typeof parsed.codeDepartement === 'string' ? parsed.codeDepartement : '',
+      stade: typeof parsed.stade === 'string' ? parsed.stade : '',
+      only5m: typeof parsed.only5m === 'boolean' ? parsed.only5m : false,
+      includeUnknownAmount:
+        typeof parsed.includeUnknownAmount === 'boolean' ? parsed.includeUnknownAmount : false,
+    };
+  } catch {
+    return DEFAULT_FILTERS;
+  }
+}
+
 export default function RadarPage() {
   const [items, setItems] = useState<OperationBtpSummary[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
   const pageSize = 5;
   const [selected, setSelected] = useState<OperationBtpSummary | null>(null);
-  const [search, setSearch] = useState('');
-  const [codeDepartement, setCodeDepartement] = useState('');
-  const [stade, setStade] = useState('');
-  const [only5m, setOnly5m] = useState(true);
-  const [includeUnknownAmount, setIncludeUnknownAmount] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [page, setPage] = useState(DEFAULT_FILTERS.page);
+  const [search, setSearch] = useState(DEFAULT_FILTERS.search);
+  const [codeDepartement, setCodeDepartement] = useState(DEFAULT_FILTERS.codeDepartement);
+  const [stade, setStade] = useState(DEFAULT_FILTERS.stade);
+  const [only5m, setOnly5m] = useState(DEFAULT_FILTERS.only5m);
+  const [includeUnknownAmount, setIncludeUnknownAmount] = useState(DEFAULT_FILTERS.includeUnknownAmount);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = loadSavedFilters();
+    setPage(saved.page);
+    setSearch(saved.search);
+    setCodeDepartement(saved.codeDepartement);
+    setStade(saved.stade);
+    setOnly5m(saved.only5m);
+    setIncludeUnknownAmount(saved.includeUnknownAmount);
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const payload: RadarFiltersState = {
+        page,
+        search,
+        codeDepartement,
+        stade,
+        only5m,
+        includeUnknownAmount,
+      };
+      window.localStorage.setItem(RADAR_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [hydrated, page, search, codeDepartement, stade, only5m, includeUnknownAmount]);
 
   const loadOperations = useCallback(async () => {
     setLoading(true);
@@ -61,8 +130,9 @@ export default function RadarPage() {
   }, [page, search, codeDepartement, stade, only5m, includeUnknownAmount]);
 
   useEffect(() => {
+    if (!hydrated) return;
     loadOperations();
-  }, [loadOperations]);
+  }, [hydrated, loadOperations]);
 
   async function handleSyncBoamp() {
     setSyncing(true);

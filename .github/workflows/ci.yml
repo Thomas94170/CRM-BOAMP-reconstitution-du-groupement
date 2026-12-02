@@ -10,6 +10,8 @@ jobs:
   lint-and-schema:
     name: Prisma Validate & Typecheck
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://crm:crm_password@localhost:5432/crm_goamp_btp?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
