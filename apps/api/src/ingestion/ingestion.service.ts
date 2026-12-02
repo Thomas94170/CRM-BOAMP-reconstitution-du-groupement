@@ -7,7 +7,7 @@ import { ValidationService } from '../matching/validation.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WatchlistsService } from '../watchlists/watchlists.service';
 import { BoampClient } from './boamp.client';
-import { normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
+import { extractAmountFromDonnees, normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
 import { DecpService } from './decp.service';
 
 const ELIGIBILITY_THRESHOLD_EUR = 5_000_000;
@@ -97,6 +97,71 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     }
 
     return { monthsProcessed, fetched, created, skipped };
+  }
+
+  async reparseStoredAmounts(): Promise<{
+    scanned: number;
+    updatedAvis: number;
+    updatedOperations: number;
+  }> {
+    let scanned = 0;
+    let updatedAvis = 0;
+    let updatedOperations = 0;
+    let cursorId: string | undefined;
+
+    while (true) {
+      const batch = await this.prisma.avisMarche.findMany({
+        take: 500,
+        ...(cursorId ? { skip: 1, cursor: { id: cursorId } } : {}),
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          operationId: true,
+          montant: true,
+          donneesRaw: true,
+        },
+      });
+
+      if (batch.length === 0) break;
+      cursorId = batch[batch.length - 1].id;
+
+      for (const avis of batch) {
+        scanned += 1;
+        const rawObj =
+          typeof avis.donneesRaw === 'object' && avis.donneesRaw !== null && !Array.isArray(avis.donneesRaw)
+            ? (avis.donneesRaw as Record<string, unknown>)
+            : null;
+        if (!rawObj) continue;
+
+        const extracted = extractAmountFromDonnees(rawObj);
+        if (extracted === null) continue;
+
+        if (avis.montant === null || avis.montant !== extracted) {
+          await this.prisma.avisMarche.update({
+            where: { id: avis.id },
+            data: { montant: extracted },
+          });
+          updatedAvis += 1;
+        }
+
+        const op = await this.prisma.operationBTP.findUnique({
+          where: { id: avis.operationId },
+          select: { id: true, montantTotal: true },
+        });
+        if (op && (op.montantTotal === null || extracted > op.montantTotal)) {
+          await this.prisma.operationBTP.update({
+            where: { id: op.id },
+            data: {
+              montantTotal: extracted,
+              eligible5m: extracted >= ELIGIBILITY_THRESHOLD_EUR,
+            },
+          });
+          updatedOperations += 1;
+        }
+      }
+    }
+
+    return { scanned, updatedAvis, updatedOperations };
   }
 
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {

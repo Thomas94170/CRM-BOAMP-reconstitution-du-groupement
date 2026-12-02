@@ -134,18 +134,80 @@ function formatLieuExecution(record: JsonRecord, initial: JsonRecord | undefined
   return parts.length > 0 ? parts.join(', ') : null;
 }
 
-function extractAmount(record: JsonRecord, donnees: JsonRecord): number | null {
-  const candidates = [record.montant, record.valeur_estimee, donnees.montant, donnees.valeur_marche];
-  for (const candidate of candidates) {
-    if (typeof candidate === 'number' && Number.isFinite(candidate) && candidate > 0) {
-      return candidate;
-    }
-    if (typeof candidate === 'string') {
-      const cleaned = Number(candidate.replace(/[^\d.,]/g, '').replace(',', '.'));
-      if (Number.isFinite(cleaned) && cleaned > 0) return cleaned;
-    }
+function parsePositiveNumber(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+  if (typeof value === 'string') {
+    const cleaned = Number(value.replace(/[^\d.,]/g, '').replace(',', '.'));
+    return Number.isFinite(cleaned) && cleaned > 0 ? cleaned : null;
+  }
+  const rec = asRecord(value);
+  if (rec && '#text' in rec) {
+    return parsePositiveNumber(rec['#text']);
   }
   return null;
+}
+
+function collectKeyValues(node: unknown, targetKey: string, out: number[] = []): number[] {
+  if (Array.isArray(node)) {
+    for (const item of node) collectKeyValues(item, targetKey, out);
+    return out;
+  }
+  const rec = asRecord(node);
+  if (!rec) return out;
+  for (const [key, val] of Object.entries(rec)) {
+    if (key === targetKey) {
+      const num = parsePositiveNumber(val);
+      if (num !== null) out.push(num);
+    } else if (typeof val === 'object' && val !== null) {
+      collectKeyValues(val, targetKey, out);
+    }
+  }
+  return out;
+}
+
+export function extractAmountFromDonnees(donnees: JsonRecord): number | null {
+  const flatCandidates = [donnees.montant, donnees.valeur_marche];
+  for (const candidate of flatCandidates) {
+    const num = parsePositiveNumber(candidate);
+    if (num !== null) return num;
+  }
+
+  // eForms: 1) cbc:TotalAmount in NoticeResult
+  const totalAmounts = collectKeyValues(donnees, 'cbc:TotalAmount');
+  if (totalAmounts.length > 0) {
+    return totalAmounts[0];
+  }
+
+  // eForms: 2) sum of cbc:PayableAmount across lots/tenders
+  const payableAmounts = collectKeyValues(donnees, 'cbc:PayableAmount');
+  if (payableAmounts.length > 0) {
+    return Number(payableAmounts.reduce((acc, v) => acc + v, 0).toFixed(2));
+  }
+
+  // eForms: 3) fallback estimated / framework maximum amounts
+  for (const key of [
+    'cbc:EstimatedOverallContractAmount',
+    'efbc:OverallMaximumFrameworkContractsAmount',
+    'cbc:MaximumValueAmount',
+    'efbc:FrameworkMaximumAmount',
+  ]) {
+    const vals = collectKeyValues(donnees, key);
+    if (vals.length > 0) {
+      return Number(vals.reduce((acc, v) => acc + v, 0).toFixed(2));
+    }
+  }
+
+  return null;
+}
+
+function extractAmount(record: JsonRecord, donnees: JsonRecord): number | null {
+  for (const candidate of [record.montant, record.valeur_estimee]) {
+    const num = parsePositiveNumber(candidate);
+    if (num !== null) return num;
+  }
+  return extractAmountFromDonnees(donnees);
 }
 
 export function inferStadeOperation(
