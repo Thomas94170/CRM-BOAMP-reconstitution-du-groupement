@@ -36,6 +36,19 @@ export class IngestionController {
     return this.ingestionService.backfillMonthlyHistory(months, pagesPerMonth);
   }
 
+  @Post('boamp/reparse-amounts')
+  @HttpCode(HttpStatus.OK)
+  async reparseStoredAmounts() {
+    return this.ingestionService.reparseStoredAmounts();
+  }
+
+  @Post('decp/backfill')
+  @HttpCode(HttpStatus.OK)
+  async backfillDecp(@Query('limit') limitRaw?: string) {
+    const limit = Math.min(Math.max(Number(limitRaw) || 250, 1), 1000);
+    return this.decpService.backfillFromOperations(limit);
+  }
+
   @Post('decp/ingest')
   @HttpCode(HttpStatus.OK)
   async ingestDecp(@Body() body: IngestDecpDto) {

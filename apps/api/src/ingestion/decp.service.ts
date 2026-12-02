@@ -107,6 +107,46 @@ export class DecpService {
     };
   }
 
+  async backfillFromOperations(maxSirets = 250): Promise<{
+    siretsQueried: number;
+    processed: number;
+    matchedLots: number;
+    promotedOperations: number;
+  }> {
+    const rows = await this.prisma.operationBTP.findMany({
+      where: {
+        siretAcheteur: { not: null },
+        montantTotal: null,
+      },
+      distinct: ['siretAcheteur'],
+      take: maxSirets,
+      select: { siretAcheteur: true },
+    });
+
+    const sirets = rows
+      .map((r) => r.siretAcheteur)
+      .filter((s): s is string => Boolean(s));
+
+    let processed = 0;
+    let matchedLots = 0;
+    let promotedOperations = 0;
+
+    for (let i = 0; i < sirets.length; i += 20) {
+      const chunk = sirets.slice(i, i + 20);
+      const res = await this.syncForBuyerSirets(chunk, 100);
+      processed += res.processed;
+      matchedLots += res.matchedLots;
+      promotedOperations += res.promotedOperations;
+    }
+
+    return {
+      siretsQueried: sirets.length,
+      processed,
+      matchedLots,
+      promotedOperations,
+    };
+  }
+
   private async findMatchingOperation(rec: DecpRecordInput) {
     if (rec.acheteurId && rec.numeroConsultation) {
       const exact = await this.prisma.operationBTP.findFirst({
