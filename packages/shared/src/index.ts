@@ -153,6 +153,34 @@ export interface ContactDetail {
   agenceLocale?: AgenceLocaleDetail | null;
 }
 
+export interface WatchlistSummary {
+  id: string;
+  nom: string;
+  codeDepartements: string[];
+  cpvPrefixes: string[];
+  entreprisesSuivies: string[];
+  montantMin: number;
+  stadesCibles: string[];
+  webhookUrl: string | null;
+  actif: boolean;
+  alertsCount?: number;
+}
+
+export interface AlertNotificationSummary {
+  id: string;
+  watchlistId: string;
+  watchlistNom?: string;
+  operationId: string;
+  operationObjet?: string;
+  operationStade?: string;
+  operationMontant?: number | null;
+  titre: string;
+  message: string;
+  lu: boolean;
+  webhookSent: boolean;
+  createdAt: string;
+}
+
 export interface RapprochementCandidatSummary {
   id: string;
   scoreHybride: number;

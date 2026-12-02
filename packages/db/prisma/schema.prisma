@@ -92,6 +92,7 @@ model OperationBTP {
   lots              Lot[]
   intervenants      Intervenant[]
   contacts          Contact[]
+  alertes           AlertNotification[]
   candidatsSource   RapprochementCandidat[] @relation("CandidatSource")
   candidatsTarget   RapprochementCandidat[] @relation("CandidatTarget")
 
@@ -276,4 +277,40 @@ model RapprochementCandidat {
   @@unique([sourceOperationId, targetOperationId])
   @@index([statut])
   @@map("rapprochements_candidats")
+}
+
+model Watchlist {
+  id                 String           @id @default(cuid())
+  nom                String
+  codeDepartements   String[]         @default([]) @map("code_departements")
+  cpvPrefixes        String[]         @default([]) @map("cpv_prefixes")
+  entreprisesSuivies String[]         @default([]) @map("entreprises_suivies")
+  montantMin         Float            @default(5000000) @map("montant_min")
+  stadesCibles       StadeOperation[] @default([]) @map("stades_cibles")
+  webhookUrl         String?          @map("webhook_url")
+  actif              Boolean          @default(true)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  alertes AlertNotification[]
+
+  @@map("watchlists")
+}
+
+model AlertNotification {
+  id          String   @id @default(cuid())
+  watchlistId String   @map("watchlist_id")
+  operationId String   @map("operation_id")
+  titre       String
+  message     String
+  lu          Boolean  @default(false)
+  webhookSent Boolean  @default(false) @map("webhook_sent")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  watchlist Watchlist    @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@unique([watchlistId, operationId])
+  @@index([lu])
+  @@map("alert_notifications")
 }

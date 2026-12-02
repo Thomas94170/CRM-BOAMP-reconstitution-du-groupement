@@ -9,6 +9,7 @@ import { IngestionModule } from './ingestion/ingestion.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SireneModule } from './sirene/sirene.module';
+import { WatchlistsModule } from './watchlists/watchlists.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { SireneModule } from './sirene/sirene.module';
     IngestionModule,
     OperationsModule,
     SireneModule,
+    WatchlistsModule,
   ],
   controllers: [HealthController],
   providers: [
