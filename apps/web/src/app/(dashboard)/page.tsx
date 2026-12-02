@@ -25,9 +25,11 @@ export default function RadarPage() {
   const [includeUnknownAmount, setIncludeUnknownAmount] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const loadOperations = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const params = new URLSearchParams();
       if (search.trim()) params.set('search', search.trim());
@@ -36,12 +38,17 @@ export default function RadarPage() {
       params.set('only5m', String(only5m));
       if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
 
-      const data = await apiFetch<{ items: OperationBtpSummary[]; total: number }>(
-        `/operations?${params.toString()}`,
-      );
+      const query = `/operations?${params.toString()}`;
+      console.info('[Radar] Chargement opérations:', query);
+      const data = await apiFetch<{ items: OperationBtpSummary[]; total: number }>(query);
+      console.info('[Radar] Opérations reçues:', data.items.length, 'total:', data.total);
       setItems(data.items);
       setTotal(data.total);
       setSelected((prev) => prev ?? data.items[0] ?? null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erreur lors du chargement des opérations';
+      console.error('[Radar] Échec chargement opérations:', err);
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -53,9 +60,19 @@ export default function RadarPage() {
 
   async function handleSyncBoamp() {
     setSyncing(true);
+    setError(null);
+    console.info('[Radar] Clic Synchroniser BOAMP (limit=25)');
     try {
-      await apiFetch('/ingestion/boamp/sync?limit=25', { method: 'POST' });
+      const res = await apiFetch<{ fetched: number; created: number; skipped: number }>(
+        '/ingestion/boamp/sync?limit=25',
+        { method: 'POST' },
+      );
+      console.info('[Radar] Résultat sync BOAMP:', res);
       await loadOperations();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Erreur lors de la synchronisation BOAMP';
+      console.error('[Radar] Échec sync BOAMP:', err);
+      setError(msg);
     } finally {
       setSyncing(false);
     }
@@ -136,6 +153,11 @@ export default function RadarPage() {
 
       {/* Liste centrale des OperationBTP */}
       <section className="space-y-3 p-5">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
         {loading ? (
           <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
             Chargement des opérations BTP...
