@@ -20,17 +20,24 @@ export class OperationsController {
     @Query('codeDepartement') codeDepartement?: string,
     @Query('stade') stade?: StadeOperation,
     @Query('famille') famille?: string,
+    @Query('year') year?: string,
+    @Query('month') month?: string,
     @Query('cpv') cpv?: string,
     @Query('search') search?: string,
     @Query('only5m') only5m?: string,
     @Query('includeUnknownAmount') includeUnknownAmount?: string,
   ) {
+    const parsedYear = year && Number.isInteger(Number(year)) ? Number(year) : undefined;
+    const parsedMonth = month && Number.isInteger(Number(month)) ? Number(month) : undefined;
+
     return this.operationsService.list({
       page: page ? Number(page) : 1,
       pageSize: pageSize ? Number(pageSize) : 25,
       codeDepartement,
       stade,
       famille,
+      year: parsedYear,
+      month: parsedMonth,
       cpv,
       search,
       only5m: only5m !== 'false',

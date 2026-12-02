@@ -9,6 +9,8 @@ export interface ListOperationsQuery {
   codeDepartement?: string;
   stade?: StadeOperation;
   famille?: string;
+  year?: number;
+  month?: number;
   cpv?: string;
   search?: string;
   only5m?: boolean;
@@ -38,6 +40,19 @@ export class OperationsService {
     }
     if (query.famille?.trim()) {
       where.famille = query.famille.trim().toUpperCase();
+    }
+    if (query.year && query.year >= 2000 && query.year <= 2100) {
+      if (query.month && query.month >= 1 && query.month <= 12) {
+        where.dateNotification = {
+          gte: new Date(Date.UTC(query.year, query.month - 1, 1)),
+          lt: new Date(Date.UTC(query.year, query.month, 1)),
+        };
+      } else {
+        where.dateNotification = {
+          gte: new Date(Date.UTC(query.year, 0, 1)),
+          lt: new Date(Date.UTC(query.year + 1, 0, 1)),
+        };
+      }
     }
     if (query.search) {
       const term = query.search.trim();
