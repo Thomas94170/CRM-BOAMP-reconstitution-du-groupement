@@ -72,8 +72,9 @@ model OperationBTP {
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
-  avis AvisMarche[]
-  lots Lot[]
+  avis         AvisMarche[]
+  lots         Lot[]
+  intervenants Intervenant[]
 
   @@index([codeDepartement])
   @@index([stade])
@@ -122,8 +123,42 @@ model Lot {
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 
-  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  intervenants Intervenant[]
 
   @@index([operationId])
   @@map("lots")
+}
+
+enum RoleIntervenant {
+  MANDATAIRE
+  COTRAITANT_ARCHI
+  BET
+  MOEX
+  ACHETEUR
+}
+
+enum StatutVerification {
+  VALIDE
+  A_VERIFIER
+}
+
+model Intervenant {
+  id                 String             @id @default(cuid())
+  operationId        String             @map("operation_id")
+  lotId              String?            @map("lot_id")
+  nomSociete         String             @map("nom_societe")
+  siret              String?
+  role               RoleIntervenant
+  confiance          Float              @default(1)
+  statutVerification StatutVerification @default(VALIDE) @map("statut_verification")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  lot       Lot?         @relation(fields: [lotId], references: [id], onDelete: SetNull)
+
+  @@index([operationId])
+  @@index([role])
+  @@map("intervenants")
 }

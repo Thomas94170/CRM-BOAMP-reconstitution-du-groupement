@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { MatchingService } from '../matching/matching.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BoampClient } from './boamp.client';
 import { normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
@@ -10,6 +11,7 @@ export class IngestionService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(BoampClient) private readonly boampClient: BoampClient,
+    @Optional() @Inject(MatchingService) private readonly matchingService?: MatchingService,
   ) {}
 
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number }> {
@@ -50,7 +52,7 @@ export class IngestionService {
 
     const eligible5m = notice.montant !== null && notice.montant >= ELIGIBILITY_THRESHOLD_EUR;
 
-    await this.prisma.operationBTP.create({
+    const createdOp = await this.prisma.operationBTP.create({
       data: {
         objet: notice.objet,
         nomAcheteur: notice.nomAcheteur,
@@ -78,6 +80,10 @@ export class IngestionService {
         },
       },
     });
+
+    if (this.matchingService) {
+      await this.matchingService.extractIntervenantsForOperation(createdOp.id);
+    }
 
     return true;
   }

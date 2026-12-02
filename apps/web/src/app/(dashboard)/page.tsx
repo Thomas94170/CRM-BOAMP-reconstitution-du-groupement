@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { RefreshCw, Search } from 'lucide-react';
 import { formatMontantEur, OperationBtpSummary, StadeOperation } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
@@ -200,6 +201,13 @@ export default function RadarPage() {
                 <span className="font-mono-tabular">{selected.cpvCodes.join(', ') || 'N/A'}</span>
               </div>
             </div>
+
+            <Link
+              href={`/operations/${selected.id}`}
+              className="block w-full rounded-md bg-blue-600 py-2 text-center text-xs font-semibold text-white hover:bg-blue-700"
+            >
+              Ouvrir Fiche 360° →
+            </Link>
           </div>
         ) : (
           <div className="text-xs text-slate-400">Sélectionnez une opération pour afficher son aperçu.</div>

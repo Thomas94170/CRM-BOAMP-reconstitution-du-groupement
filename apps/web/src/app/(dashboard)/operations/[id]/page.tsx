@@ -1,0 +1,189 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { ArrowLeft, AlertTriangle } from 'lucide-react';
+import { formatMontantEur, OperationBtpDetail } from '@crm/shared';
+import { apiFetch } from '@/lib/api-client';
+
+type TabKey = 'equipe' | 'lots' | 'timeline';
+
+const ROLE_BADGE: Record<string, string> = {
+  MANDATAIRE: 'bg-blue-50 text-blue-700 border-blue-200',
+  COTRAITANT_ARCHI: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  BET: 'bg-slate-100 text-slate-700 border-slate-300',
+  MOEX: 'bg-purple-50 text-purple-700 border-purple-200',
+  ACHETEUR: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+};
+
+export default function OperationDetailPage() {
+  const params = useParams<{ id: string }>();
+  const [operation, setOperation] = useState<OperationBtpDetail | null>(null);
+  const [tab, setTab] = useState<TabKey>('equipe');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!params?.id) return;
+    setLoading(true);
+    apiFetch<OperationBtpDetail>(`/operations/${params.id}`)
+      .then(setOperation)
+      .finally(() => setLoading(false));
+  }, [params?.id]);
+
+  if (loading) {
+    return <div className="p-8 text-sm text-slate-500">Chargement de la Fiche Chantier 360°...</div>;
+  }
+
+  if (!operation) {
+    return <div className="p-8 text-sm text-red-600">Opération introuvable.</div>;
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl space-y-5 p-6">
+      <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900">
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Retour au Radar
+      </Link>
+
+      {/* En-tête KPI + Onglets (Prop 3B) */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                {operation.stade}
+              </span>
+              {operation.codeDepartement && (
+                <span className="font-mono-tabular text-xs text-slate-500">
+                  Dépt {operation.codeDepartement} · {operation.lieuExecution ?? ''}
+                </span>
+              )}
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">{operation.objet}</h1>
+            <p className="text-xs text-slate-500">{operation.nomAcheteur}</p>
+          </div>
+
+          <div className="text-right">
+            <div className="text-[11px] font-semibold uppercase text-slate-500">Montant Cumulé</div>
+            <div className="font-mono-tabular text-2xl font-bold text-slate-900">
+              {formatMontantEur(operation.montantTotal)}
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-5 flex gap-6 border-t border-slate-100 pt-3">
+          <button
+            onClick={() => setTab('equipe')}
+            className={`border-b-2 pb-2 text-xs font-semibold transition ${
+              tab === 'equipe' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Équipe &amp; Décideurs ({operation.intervenants.length})
+          </button>
+          <button
+            onClick={() => setTab('lots')}
+            className={`border-b-2 pb-2 text-xs font-semibold transition ${
+              tab === 'lots' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Lots &amp; Montants DECP ({operation.lots.length})
+          </button>
+          <button
+            onClick={() => setTab('timeline')}
+            className={`border-b-2 pb-2 text-xs font-semibold transition ${
+              tab === 'timeline' ? 'border-blue-600 text-blue-600' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            Timeline Avis BOAMP ({operation.avis.length})
+          </button>
+        </div>
+      </div>
+
+      {/* Contenu Onglet 1 : Grille 3 colonnes Intervenants (Prop 3B) */}
+      {tab === 'equipe' && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {operation.intervenants.length === 0 ? (
+            <div className="col-span-full rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
+              Aucun intervenant extrait pour cette opération.
+            </div>
+          ) : (
+            operation.intervenants.map((intervenant) => (
+              <div key={intervenant.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                      ROLE_BADGE[intervenant.role] ?? 'bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {intervenant.role}
+                  </span>
+                  {intervenant.statutVerification === 'A_VERIFIER' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                      <AlertTriangle className="h-3 w-3" />
+                      A_VERIFIER
+                    </span>
+                  )}
+                </div>
+
+                <div className="text-sm font-bold text-slate-900">{intervenant.nomSociete}</div>
+
+                <div className="font-mono-tabular text-[11px] text-slate-500">
+                  {intervenant.siret ? `SIRET ${intervenant.siret}` : 'SIRET non renseigné'}
+                </div>
+
+                <div className="font-mono-tabular text-[11px] text-slate-400">
+                  Confiance : {Math.round(intervenant.confiance * 100)}%
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Contenu Onglet 2 : Lots DECP */}
+      {tab === 'lots' && (
+        <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+              <tr>
+                <th className="px-4 py-2.5">N° Lot</th>
+                <th className="px-4 py-2.5">Intitulé</th>
+                <th className="px-4 py-2.5">Titulaire</th>
+                <th className="px-4 py-2.5">Montant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {operation.lots.map((lot) => (
+                <tr key={lot.id} className="border-b border-slate-100">
+                  <td className="font-mono-tabular px-4 py-2.5 font-semibold">{lot.numeroLot ?? '—'}</td>
+                  <td className="px-4 py-2.5 font-medium text-slate-900">{lot.intitule}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{lot.titulaireNom ?? '—'}</td>
+                  <td className="font-mono-tabular px-4 py-2.5 font-semibold">{formatMontantEur(lot.montant)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Contenu Onglet 3 : Timeline Avis BOAMP */}
+      {tab === 'timeline' && (
+        <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
+          {operation.avis.map((avis) => (
+            <div key={avis.id} className="border-l-2 border-blue-600 pl-4 py-1">
+              <div className="flex items-center gap-3 text-xs">
+                <span className="font-mono-tabular font-semibold text-blue-600">{avis.idweb}</span>
+                <span className="font-semibold text-slate-900">{avis.nature}</span>
+                <span className="font-mono-tabular text-slate-400">
+                  {new Date(avis.datePublication).toLocaleDateString('fr-FR')}
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-slate-600">{avis.objet}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

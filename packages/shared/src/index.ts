@@ -53,6 +53,16 @@ export interface LotDetail {
   titulaireSiret: string | null;
 }
 
+export interface IntervenantDetail {
+  id: string;
+  nomSociete: string;
+  siret: string | null;
+  lotId: string | null;
+  role: string;
+  confiance: number;
+  statutVerification: string;
+}
+
 export interface AvisMarcheDetail {
   id: string;
   idweb: string;
@@ -79,6 +89,7 @@ export interface OperationBtpDetail {
   updatedAt: Date;
   avis: AvisMarcheDetail[];
   lots: LotDetail[];
+  intervenants: IntervenantDetail[];
 }
 
 export function formatMontantEur(montant: number | null | undefined): string {

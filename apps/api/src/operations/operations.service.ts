@@ -128,6 +128,18 @@ export class OperationsService {
             titulaireSiret: true,
           },
         },
+        intervenants: {
+          orderBy: [{ role: 'asc' }, { nomSociete: 'asc' }],
+          select: {
+            id: true,
+            nomSociete: true,
+            siret: true,
+            lotId: true,
+            role: true,
+            confiance: true,
+            statutVerification: true,
+          },
+        },
       },
     });
 
