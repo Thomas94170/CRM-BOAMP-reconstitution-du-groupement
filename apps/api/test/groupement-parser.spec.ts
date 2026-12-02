@@ -124,4 +124,69 @@ describe('GroupementParser & RoleClassifier (Ticket 03)', () => {
     expect(detail.intervenants).toHaveLength(1);
     expect(detail.intervenants[0].nomSociete).toBe('DEMATHIEU BARD');
   });
+
+  it('extracts winning tenderers and SIRET from BOAMP EFORMS ContractAwardNotice', () => {
+    const result = parseGroupementAndClassify({
+      nomAcheteur: 'Brest métropole',
+      siretAcheteur: '24290031400012',
+      objet: 'Maîtrise d oeuvre aménagement voirie',
+      donneesRaw: {
+        EFORMS: {
+          ContractAwardNotice: {
+            'ext:UBLExtensions': {
+              'ext:UBLExtension': {
+                'ext:ExtensionContent': {
+                  'efext:EformsExtension': {
+                    'efac:NoticeResult': {
+                      'efac:LotResult': {
+                        'cbc:TenderResultCode': { '#text': 'selec-w' },
+                        'efac:LotTender': { 'cbc:ID': 'TEN-0001' },
+                      },
+                      'efac:LotTender': {
+                        'cbc:ID': { '#text': 'TEN-0001' },
+                        'efac:TenderingParty': { 'cbc:ID': 'TPA-0001' },
+                      },
+                      'efac:TenderingParty': {
+                        'cbc:ID': { '#text': 'TPA-0001' },
+                        'efac:Tenderer': [
+                          { 'cbc:ID': 'ORG-0004', 'efbc:GroupLeadIndicator': 'true' },
+                          { 'cbc:ID': 'ORG-0005', 'efbc:GroupLeadIndicator': 'false' },
+                        ],
+                      },
+                    },
+                    'efac:Organizations': {
+                      'efac:Organization': [
+                        {
+                          'efac:Company': {
+                            'cac:PartyIdentification': { 'cbc:ID': { '#text': 'ORG-0004' } },
+                            'cac:PartyName': { 'cbc:Name': { '#text': 'EUROVIA BRETAGNE' } },
+                            'cac:PartyLegalEntity': { 'cbc:CompanyID': '41234567800019' },
+                          },
+                        },
+                        {
+                          'efac:Company': {
+                            'cac:PartyIdentification': { 'cbc:ID': { '#text': 'ORG-0005' } },
+                            'cac:PartyName': { 'cbc:Name': { '#text': 'ATELIER ARCHITECTES ASSOCIES' } },
+                            'cac:PartyLegalEntity': { 'cbc:CompanyID': '51234567800022' },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const eurovia = result.find((i) => i.siret === '41234567800019');
+    expect(eurovia).toBeDefined();
+    expect(eurovia?.role).toBe(RoleIntervenant.MANDATAIRE);
+
+    const archi = result.find((i) => i.siret === '51234567800022');
+    expect(archi).toBeDefined();
+    expect(archi?.role).toBe(RoleIntervenant.COTRAITANT_ARCHI);
+  });
 });
