@@ -230,26 +230,43 @@ export function estimateOperationPotential(input: {
   return null;
 }
 
+function cleanCompanyNameForSearch(name: string): string {
+  return name
+    .replace(/\b(SASU|SAS|SARL|EURL|SELARL|SCOP|SCP|SNC|GIE|SA)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanCommuneForSearch(commune?: string | null): string | null {
+  if (!commune) return null;
+  const cleaned = commune
+    .replace(/\b\d{5}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned || /^\d+$/.test(cleaned)) return null;
+  return cleaned;
+}
+
 export function buildLinkedInBooleanQuery(input: {
   nomSociete: string;
   role: string;
   commune?: string | null;
   codeDepartement?: string | null;
 }): { query: string; url: string } {
+  const company = cleanCompanyNameForSearch(input.nomSociete) || input.nomSociete.trim();
   const roleTitles =
     input.role === RoleIntervenant.ACHETEUR
-      ? '("Directeur des travaux" OR "Responsable opérations" OR "Ingénieur hospitalier" OR "Conducteur d\'opérations")'
+      ? '("Directeur technique" OR "Directeur des travaux" OR "Responsable opérations" OR "Conducteur d\'opérations")'
       : input.role === RoleIntervenant.COTRAITANT_ARCHI ||
           input.role === RoleIntervenant.MOEX ||
           input.role === RoleIntervenant.BET
-        ? '("Architecte associé" OR "Chef de projet" OR "Directeur de travaux" OR "Économiste de la construction")'
+        ? '("Architecte" OR "Chef de projet" OR "Directeur de travaux" OR "Économiste")'
         : '("Directeur d\'agence" OR "Directeur de travaux" OR "Conducteur de travaux" OR "Responsable études de prix")';
 
-  const parts: string[] = [`"${input.nomSociete.trim()}"`, roleTitles];
-  if (input.commune?.trim()) {
-    parts.push(`"${input.commune.trim()}"`);
-  } else if (input.codeDepartement?.trim()) {
-    parts.push(`"${input.codeDepartement.trim()}"`);
+  const parts: string[] = [`"${company}"`, roleTitles];
+  const commune = cleanCommuneForSearch(input.commune);
+  if (commune) {
+    parts.push(`"${commune}"`);
   }
 
   const query = parts.join(' AND ');
