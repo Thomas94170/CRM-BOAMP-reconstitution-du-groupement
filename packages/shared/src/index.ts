@@ -24,6 +24,7 @@ export interface UserSession {
   email: string;
   name: string | null;
   role: UserRole;
+  isFirstConnexion?: boolean;
 }
 
 export interface OperationBtpSummary {

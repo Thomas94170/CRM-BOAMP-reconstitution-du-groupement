@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const SESSION_COOKIE_NAME = 'crm_session';
+const PUBLIC_PATHS = ['/login', '/forgot-password', '/reset-password'];
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE_NAME)?.value);
+  const hasSession =
+    Boolean(request.cookies.get('access_token')?.value) ||
+    Boolean(request.cookies.get('refresh_token')?.value);
 
-  if (pathname === '/login') {
-    if (hasSession) {
+  const isPublic = PUBLIC_PATHS.includes(pathname);
+
+  if (isPublic) {
+    if (hasSession && pathname === '/login') {
       return NextResponse.redirect(new URL('/', request.url));
     }
     return NextResponse.next();

@@ -1,30 +1,24 @@
-# Spec — Module Authentification (`User`)
+# Spec — Module Authentification (`User` & `RefreshToken`)
 
-> **Référence** : Modèle d'authentification repris de `budgetwhizz` (email + mot de passe uniquement, **sans** login Google OAuth).
+> **Référence** : Modèle d'authentification repris de `BudgetWhiz` (email + mot de passe uniquement, **sans** login Google OAuth, avec `/register` désactivé en V1).
 
 ## Objectif V1
-Sécuriser l'accès au CRM interne dès la première étape avec une authentification simple et fiable : **un seul compte `User` partagé** par l'équipe en V1, tout en posant une table `User` propre dans Prisma pour ouvrir facilement au multi-utilisateurs et au SaaS en V2.
+Sécuriser l'accès au CRM interne avec le pattern complet de `BudgetWhiz` (double cookie HttpOnly `access_token` + `refresh_token`, rotation de refresh token, changement et réinitialisation de mot de passe), tout en gardant un compte `User` unique en V1 (`Thomas` / `thomas.devweb94@gmail.com`).
 
-## Modèle de données (`User`)
-- `id` (UUID / CUID)
-- `email` (String, unique)
-- `passwordHash` (String, hashé via bcrypt/argon2)
-- `name` (String, optionnel)
-- `role` (Enum `ADMIN | USER`, défaut `ADMIN` pour le compte unique V1)
-- `isActive` (Boolean, défaut `true`)
-- `createdAt`, `updatedAt`
+## Modèle de données (`User` & `RefreshToken`)
+- **`User`** : `id`, `email` (unique), `passwordHash`, `name`, `role` (`ADMIN | USER`), `isActive`, `isFirstConnexion`, `resetTokenHash`, `resetTokenExpiresAt`, `createdAt`, `updatedAt`.
+- **`RefreshToken`** : `id`, `userId`, `tokenHash` (sha256 unique), `expiresAt` (7 jours), `revokedAt`, `createdAt`.
 
-## Comportement & Parcours
-1. **Compte unique partagé (V1)** :
-   - Un script de seed Prisma crée le compte initial (email/mot de passe configurés via variables d'environnement).
-   - Pas de page d'inscription publique (`/register` désactivée en V1).
-   - Pas de bouton « Se connecter avec Google ».
-2. **Backend (NestJS)** :
-   - `POST /auth/login` : vérifie `email` + `passwordHash`, émet un JWT / cookie HttpOnly de session (selon le pattern `budgetwhizz`).
-   - `POST /auth/logout` : invalide/efface le cookie de session.
-   - `GET /auth/me` : retourne le profil `User` connecté (sans `passwordHash`).
-   - Guard global (avec décorateur `@Public()` pour `/auth/login` et `/health`) protégeant toutes les routes API du CRM.
-3. **Frontend (Next.js)** :
-   - Page `/login` épurée (Email + Mot de passe).
-   - Middleware Next.js / protection des routes privées redirigeant vers `/login` si non authentifié.
-   - Bouton de déconnexion dans le shell de l'application.
+## Endpoints Backend (`AuthModule`)
+- `POST /auth/login` (`@Public()`) : vérifie `email` + `passwordHash`, émet `access_token` (15 min) + `refresh_token` (7 jours) en cookies HttpOnly.
+- `POST /auth/refresh-token` (`@Public()`) : vérifie le `refresh_token` en base, le révoque et émet une nouvelle paire de cookies.
+- `POST /auth/logout` : révoque le `refresh_token` et supprime les deux cookies.
+- `GET /auth/me` : retourne le profil `User` connecté.
+- `POST /auth/change-password` : modifie le mot de passe et révoque les refresh tokens actifs.
+- `POST /auth/send-reset-link` & `POST /auth/reset-password` (`@Public()`) : flux de réinitialisation par token hashé expirant en 1h.
+- `POST /auth/register` : **désactivé** en V1 (compte unique).
+
+## Frontend (Next.js)
+- `middleware.ts` : autorise `/login`, `/forgot-password`, `/reset-password` ; redirige vers `/login` si ni `access_token` ni `refresh_token`.
+- `api-client.ts` : rafraîchit automatiquement la session via `POST /auth/refresh-token` sur HTTP 401 avant de rediriger vers `/login`.
+- Pages : `/login` (Écran 1B), `/forgot-password`, `/reset-password`, `/security` (changement de mot de passe).

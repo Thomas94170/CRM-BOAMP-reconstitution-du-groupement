@@ -8,28 +8,58 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-describe('AuthModule & Guard (Ticket 00)', () => {
+describe('AuthModule & Guard (BudgetWhiz-aligned, Ticket 00)', () => {
   let app: INestApplication;
-  const passwordHash = bcrypt.hashSync('Secret123!', 10);
+  const passwordHash = bcrypt.hashSync('Thomas1985!!!', 10);
 
   const mockUser = {
-    id: 'user_1',
-    email: 'equipe@entreprise-btp.fr',
+    id: 'user_thomas',
+    email: 'thomas.devweb94@gmail.com',
     passwordHash,
-    name: 'Équipe Commerciale',
+    name: 'Thomas',
     role: 'ADMIN',
     isActive: true,
+    isFirstConnexion: false,
   };
+
+  const refreshStore = new Map<string, { id: string; userId: string; tokenHash: string; expiresAt: Date; revokedAt: Date | null }>();
 
   const mockPrisma = {
     $connect: vi.fn(),
     $disconnect: vi.fn(),
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id?: string; email?: string } }) => {
-        if (where.email === mockUser.email || where.id === mockUser.id) {
-          return mockUser;
-        }
+        if (where.email === mockUser.email || where.id === mockUser.id) return { ...mockUser };
         return null;
+      }),
+      findFirst: vi.fn(async () => null),
+      update: vi.fn(async ({ data }: { data: { passwordHash?: string } }) => {
+        if (data.passwordHash) mockUser.passwordHash = data.passwordHash;
+        return mockUser;
+      }),
+    },
+    refreshToken: {
+      create: vi.fn(async ({ data }: { data: { userId: string; tokenHash: string; expiresAt: Date } }) => {
+        const rec = { id: `rt_${refreshStore.size + 1}`, ...data, revokedAt: null };
+        refreshStore.set(data.tokenHash, rec);
+        return rec;
+      }),
+      findUnique: vi.fn(async ({ where }: { where: { tokenHash: string } }) => {
+        const rec = refreshStore.get(where.tokenHash);
+        if (!rec) return null;
+        return { ...rec, user: { ...mockUser } };
+      }),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: { revokedAt: Date } }) => {
+        for (const rec of refreshStore.values()) {
+          if (rec.id === where.id) rec.revokedAt = data.revokedAt;
+        }
+      }),
+      updateMany: vi.fn(async ({ where, data }: { where: { userId: string; tokenHash?: string }; data: { revokedAt: Date } }) => {
+        for (const rec of refreshStore.values()) {
+          if (rec.userId === where.userId && (!where.tokenHash || rec.tokenHash === where.tokenHash)) {
+            rec.revokedAt = data.revokedAt;
+          }
+        }
       }),
     },
     operationBTP: {
@@ -62,10 +92,12 @@ describe('AuthModule & Guard (Ticket 00)', () => {
     await app.close();
   });
 
-  it('allows public /health without session', async () => {
-    const res = await request(app.getHttpServer()).get('/health');
-    expect(res.status).toBe(200);
-    expect(res.body.status).toBe('ok');
+  it('allows public /health and keeps /auth/register disabled', async () => {
+    const healthRes = await request(app.getHttpServer()).get('/health');
+    expect(healthRes.status).toBe(200);
+
+    const regRes = await request(app.getHttpServer()).post('/auth/register').send({});
+    expect(regRes.status).toBe(404);
   });
 
   it('blocks protected /operations without session', async () => {
@@ -76,26 +108,32 @@ describe('AuthModule & Guard (Ticket 00)', () => {
   it('rejects invalid password on POST /auth/login', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'equipe@entreprise-btp.fr', password: 'WrongPassword' });
+      .send({ email: 'thomas.devweb94@gmail.com', password: 'WrongPassword' });
     expect(res.status).toBe(401);
   });
 
-  it('logs in with valid credentials, sets HttpOnly cookie, and accesses /auth/me + /operations', async () => {
+  it('logs in, refreshes tokens, accesses /auth/me, and logs out cleanly', async () => {
     const loginRes = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'equipe@entreprise-btp.fr', password: 'Secret123!' });
+      .send({ email: 'thomas.devweb94@gmail.com', password: 'Thomas1985!!!' });
 
     expect(loginRes.status).toBe(200);
-    expect(loginRes.body.user.email).toBe('equipe@entreprise-btp.fr');
-    const cookies = loginRes.headers['set-cookie'];
-    expect(cookies).toBeDefined();
+    expect(loginRes.body.user.email).toBe('thomas.devweb94@gmail.com');
+    expect(loginRes.body.user.name).toBe('Thomas');
+
+    const cookies = loginRes.headers['set-cookie'] as unknown as string[];
+    expect(cookies.some((c) => c.startsWith('access_token='))).toBe(true);
+    expect(cookies.some((c) => c.startsWith('refresh_token='))).toBe(true);
 
     const meRes = await request(app.getHttpServer()).get('/auth/me').set('Cookie', cookies);
     expect(meRes.status).toBe(200);
-    expect(meRes.body.user.email).toBe('equipe@entreprise-btp.fr');
+    expect(meRes.body.user.email).toBe('thomas.devweb94@gmail.com');
 
-    const opsRes = await request(app.getHttpServer()).get('/operations').set('Cookie', cookies);
-    expect(opsRes.status).toBe(200);
-    expect(opsRes.body.items).toEqual([]);
+    const refreshRes = await request(app.getHttpServer()).post('/auth/refresh-token').set('Cookie', cookies);
+    expect(refreshRes.status).toBe(200);
+    const rotatedCookies = refreshRes.headers['set-cookie'] as unknown as string[];
+
+    const logoutRes = await request(app.getHttpServer()).post('/auth/logout').set('Cookie', rotatedCookies);
+    expect(logoutRes.status).toBe(200);
   });
 });

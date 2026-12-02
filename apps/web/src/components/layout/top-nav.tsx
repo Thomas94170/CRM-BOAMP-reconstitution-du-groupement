@@ -52,7 +52,11 @@ export function TopNav({ userEmail }: { userEmail?: string }) {
       </div>
 
       <div className="flex items-center gap-4">
-        {userEmail && <span className="text-xs text-slate-500">{userEmail}</span>}
+        {userEmail && (
+          <Link href="/security" className="text-xs text-slate-500 hover:text-slate-900">
+            {userEmail}
+          </Link>
+        )}
         <button
           onClick={handleLogout}
           className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"

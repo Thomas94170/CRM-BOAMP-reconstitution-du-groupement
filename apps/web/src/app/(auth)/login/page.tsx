@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Building2, Lock, Mail } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api-client';
@@ -106,6 +107,12 @@ export default function LoginPage() {
                   className="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
                 />
               </div>
+            </div>
+
+            <div className="flex items-center justify-end">
+              <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:underline">
+                Mot de passe oublié ?
+              </Link>
             </div>
 
             <button
