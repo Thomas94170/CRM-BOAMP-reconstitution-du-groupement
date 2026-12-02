@@ -41,6 +41,7 @@ export class OperationsService {
         { objet: { contains: term, mode: 'insensitive' } },
         { nomAcheteur: { contains: term, mode: 'insensitive' } },
         { lieuExecution: { contains: term, mode: 'insensitive' } },
+        { codeDepartement: { contains: term, mode: 'insensitive' } },
       ];
     }
     if (query.cpv) {

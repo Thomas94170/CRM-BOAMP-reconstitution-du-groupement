@@ -17,6 +17,8 @@ const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = 
 export default function RadarPage() {
   const [items, setItems] = useState<OperationBtpSummary[]>([]);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const pageSize = 5;
   const [selected, setSelected] = useState<OperationBtpSummary | null>(null);
   const [search, setSearch] = useState('');
   const [codeDepartement, setCodeDepartement] = useState('');
@@ -32,6 +34,8 @@ export default function RadarPage() {
     setError(null);
     try {
       const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('pageSize', String(pageSize));
       if (search.trim()) params.set('search', search.trim());
       if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
       if (stade) params.set('stade', stade);
@@ -39,12 +43,14 @@ export default function RadarPage() {
       if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
 
       const query = `/operations?${params.toString()}`;
-      console.info('[Radar] Chargement opérations:', query);
-      const data = await apiFetch<{ items: OperationBtpSummary[]; total: number }>(query);
-      console.info('[Radar] Opérations reçues:', data.items.length, 'total:', data.total);
+      console.info('[Radar] Lancement recherche:', query);
+      const data = await apiFetch<{ items: OperationBtpSummary[]; total: number; page: number; pageSize: number }>(
+        query,
+      );
+      console.info('[Radar] Réponse API complète:', data);
       setItems(data.items);
       setTotal(data.total);
-      setSelected((prev) => prev ?? data.items[0] ?? null);
+      setSelected((prev) => (prev && data.items.some((i) => i.id === prev.id) ? prev : (data.items[0] ?? null)));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Erreur lors du chargement des opérations';
       console.error('[Radar] Échec chargement opérations:', err);
@@ -52,7 +58,7 @@ export default function RadarPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, codeDepartement, stade, only5m, includeUnknownAmount]);
+  }, [page, search, codeDepartement, stade, only5m, includeUnknownAmount]);
 
   useEffect(() => {
     loadOperations();
@@ -93,7 +99,10 @@ export default function RadarPage() {
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setPage(1);
+                setSearch(e.target.value);
+              }}
               placeholder="Objet, acheteur, ville..."
               className="w-full rounded-md border border-slate-300 py-1.5 pl-8 pr-2.5 text-xs outline-none focus:border-blue-600"
             />
@@ -104,7 +113,10 @@ export default function RadarPage() {
           <label className="block text-xs font-semibold text-slate-700">Département</label>
           <input
             value={codeDepartement}
-            onChange={(e) => setCodeDepartement(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setCodeDepartement(e.target.value);
+            }}
             placeholder="Ex: 21, 69, 75..."
             className="font-mono-tabular w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
           />
@@ -114,7 +126,10 @@ export default function RadarPage() {
           <label className="block text-xs font-semibold text-slate-700">Stade</label>
           <select
             value={stade}
-            onChange={(e) => setStade(e.target.value)}
+            onChange={(e) => {
+              setPage(1);
+              setStade(e.target.value);
+            }}
             className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
           >
             <option value="">Tous les stades</option>
@@ -128,18 +143,37 @@ export default function RadarPage() {
 
         <div className="space-y-2 border-t border-slate-100 pt-4">
           <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
-            <input type="checkbox" checked={only5m} onChange={(e) => setOnly5m(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={only5m}
+              onChange={(e) => {
+                setPage(1);
+                setOnly5m(e.target.checked);
+              }}
+            />
             Uniquement &gt; 5 M€
           </label>
           <label className="flex items-center gap-2 text-xs text-slate-600">
             <input
               type="checkbox"
               checked={includeUnknownAmount}
-              onChange={(e) => setIncludeUnknownAmount(e.target.checked)}
+              onChange={(e) => {
+                setPage(1);
+                setIncludeUnknownAmount(e.target.checked);
+              }}
             />
             Inclure montants inconnus
           </label>
         </div>
+
+        <button
+          onClick={() => loadOperations()}
+          disabled={loading}
+          className="flex w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+        >
+          <Search className="h-3.5 w-3.5" />
+          Rechercher
+        </button>
 
         <button
           onClick={handleSyncBoamp}
@@ -164,38 +198,68 @@ export default function RadarPage() {
           </div>
         ) : items.length === 0 ? (
           <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-            Aucune opération trouvée. Cliquez sur « Synchroniser BOAMP » pour ingérer les premiers avis.
+            Aucune opération trouvée pour ces filtres.
+            {only5m && !includeUnknownAmount && (
+              <span className="mt-1 block text-xs text-slate-400">
+                Astuce : cochez « Inclure montants inconnus » pour voir les avis BOAMP sans montant avant croisement DECP.
+              </span>
+            )}
           </div>
         ) : (
-          items.map((op) => {
-            const badge = STADE_BADGE[op.stade];
-            const isSelected = selected?.id === op.id;
-            return (
-              <div
-                key={op.id}
-                onClick={() => setSelected(op)}
-                className={`cursor-pointer rounded-lg border bg-white p-4 transition ${
-                  isSelected ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
-                    {badge.label}
-                  </span>
-                  <span className="font-mono-tabular text-xs font-bold text-slate-900">
-                    {formatMontantEur(op.montantTotal)}
-                  </span>
+          <>
+            {items.map((op) => {
+              const badge = STADE_BADGE[op.stade];
+              const isSelected = selected?.id === op.id;
+              return (
+                <div
+                  key={op.id}
+                  onClick={() => setSelected(op)}
+                  className={`cursor-pointer rounded-lg border bg-white p-4 transition ${
+                    isSelected ? 'border-blue-600 ring-1 ring-blue-600' : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <span className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${badge.classes}`}>
+                      {badge.label}
+                    </span>
+                    <span className="font-mono-tabular text-xs font-bold text-slate-900">
+                      {formatMontantEur(op.montantTotal)}
+                    </span>
+                  </div>
+                  <h3 className="mt-2 text-sm font-semibold text-slate-900">{op.objet}</h3>
+                  <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
+                    <span>{op.nomAcheteur}</span>
+                    {op.codeDepartement && <span className="font-mono-tabular">Dépt {op.codeDepartement}</span>}
+                    <span className="font-mono-tabular">{op.lotsCount} lots</span>
+                    <span className="font-mono-tabular">{op.avisCount} avis</span>
+                  </div>
                 </div>
-                <h3 className="mt-2 text-sm font-semibold text-slate-900">{op.objet}</h3>
-                <div className="mt-1 flex flex-wrap gap-3 text-xs text-slate-500">
-                  <span>{op.nomAcheteur}</span>
-                  {op.codeDepartement && <span className="font-mono-tabular">Dépt {op.codeDepartement}</span>}
-                  <span className="font-mono-tabular">{op.lotsCount} lots</span>
-                  <span className="font-mono-tabular">{op.avisCount} avis</span>
-                </div>
+              );
+            })}
+
+            {/* Pagination par 5 résultats */}
+            <div className="flex items-center justify-between pt-2 text-xs text-slate-600">
+              <span className="font-mono-tabular">
+                Page {page} / {Math.max(1, Math.ceil(total / pageSize))} ({total} résultats)
+              </span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                >
+                  ← Précédent
+                </button>
+                <button
+                  onClick={() => setPage((p) => (p * pageSize < total ? p + 1 : p))}
+                  disabled={page * pageSize >= total}
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-semibold hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Suivant →
+                </button>
               </div>
-            );
-          })
+            </div>
+          </>
         )}
       </section>
 
