@@ -8,6 +8,7 @@ export interface ListOperationsQuery {
   pageSize?: number;
   codeDepartement?: string;
   stade?: StadeOperation;
+  famille?: string;
   cpv?: string;
   search?: string;
   only5m?: boolean;
@@ -34,6 +35,9 @@ export class OperationsService {
     }
     if (query.stade) {
       where.stade = query.stade;
+    }
+    if (query.famille?.trim()) {
+      where.famille = query.famille.trim().toUpperCase();
     }
     if (query.search) {
       const term = query.search.trim();
@@ -154,6 +158,39 @@ export class OperationsService {
             role: true,
             confiance: true,
             statutVerification: true,
+            verrouilleManuel: true,
+            distanceKm: true,
+            isSiegeParDefaut: true,
+            agenceLocale: {
+              select: {
+                id: true,
+                siret: true,
+                nomCommercial: true,
+                adresse: true,
+                codePostal: true,
+                commune: true,
+                codeDepartement: true,
+                estSiege: true,
+                entreprise: {
+                  select: {
+                    agences: {
+                      where: { etatAdministratif: 'A' },
+                      orderBy: [{ estSiege: 'desc' }, { codePostal: 'asc' }],
+                      select: {
+                        id: true,
+                        siret: true,
+                        nomCommercial: true,
+                        adresse: true,
+                        codePostal: true,
+                        commune: true,
+                        codeDepartement: true,
+                        estSiege: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
           },
         },
       },
@@ -163,6 +200,39 @@ export class OperationsService {
       throw new NotFoundException(`OperationBTP ${id} introuvable`);
     }
 
-    return operation;
+    return {
+      ...operation,
+      intervenants: operation.intervenants.map((intervenant) => {
+        const agenceLocale = intervenant.agenceLocale
+          ? {
+              id: intervenant.agenceLocale.id,
+              siret: intervenant.agenceLocale.siret,
+              nomCommercial: intervenant.agenceLocale.nomCommercial,
+              adresse: intervenant.agenceLocale.adresse,
+              codePostal: intervenant.agenceLocale.codePostal,
+              commune: intervenant.agenceLocale.commune,
+              codeDepartement: intervenant.agenceLocale.codeDepartement,
+              estSiege: intervenant.agenceLocale.estSiege,
+            }
+          : null;
+
+        const availableAgences = intervenant.agenceLocale?.entreprise?.agences ?? [];
+
+        return {
+          id: intervenant.id,
+          nomSociete: intervenant.nomSociete,
+          siret: intervenant.siret,
+          lotId: intervenant.lotId,
+          role: intervenant.role,
+          confiance: intervenant.confiance,
+          statutVerification: intervenant.statutVerification,
+          verrouilleManuel: intervenant.verrouilleManuel,
+          distanceKm: intervenant.distanceKm,
+          isSiegeParDefaut: intervenant.isSiegeParDefaut,
+          agenceLocale,
+          availableAgences,
+        };
+      }),
+    };
   }
 }

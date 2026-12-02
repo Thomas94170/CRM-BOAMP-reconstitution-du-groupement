@@ -37,7 +37,7 @@ export class BoampClient {
 
   async fetchBtpNotices(limit = 50, offset = 0): Promise<Array<Record<string, unknown>>> {
     const where =
-      "nature='ATTRIBUTION' AND (type_marche='TRAVAUX' OR search(objet, 'maîtrise d oeuvre') OR search(objet, 'architecture'))";
+      "nature='ATTRIBUTION' AND ((type_marche='TRAVAUX' AND (famille='JOUE' OR famille='FNS')) OR search(objet, 'maîtrise d oeuvre') OR search(objet, 'architecture'))";
     return this.queryBoamp(where, limit, offset);
   }
 

@@ -1,7 +1,9 @@
 import { StadeOperation } from '@crm/db';
+import { estimateOperationPotential } from '@crm/shared';
 import { normalizeBoampRecord } from '../src/ingestion/boamp.normalizer';
 import { IngestionService } from '../src/ingestion/ingestion.service';
 import { BoampClient } from '../src/ingestion/boamp.client';
+import { OperationsService } from '../src/operations/operations.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 describe('BOAMP Normalizer & Idempotent Ingestion (Ticket 01)', () => {
@@ -194,5 +196,49 @@ describe('BOAMP Normalizer & Idempotent Ingestion (Ticket 01)', () => {
     expect(createdAvis[0].operationId).toBe('op_1');
     expect(updatedOps).toHaveLength(1);
     expect(updatedOps[0].montantTotal).toBe(85000);
+  });
+
+  it('estimates potential from BOAMP famille when montantTotal is null (Ticket 09)', () => {
+    expect(
+      estimateOperationPotential({
+        montantTotal: null,
+        famille: 'JOUE',
+        stade: StadeOperation.TRAVAUX_ATTRIBUES,
+        cpvCodes: ['45210000-2'],
+      }),
+    ).toBe('POTENTIEL_5M');
+
+    expect(
+      estimateOperationPotential({
+        montantTotal: null,
+        famille: 'FNS',
+        stade: StadeOperation.MOE_ATTRIBUE,
+        cpvCodes: ['71220000-6'],
+      }),
+    ).toBe('TRANCHE_FNS');
+
+    expect(
+      estimateOperationPotential({
+        montantTotal: 1200000,
+        famille: 'JOUE',
+        stade: StadeOperation.TRAVAUX_ATTRIBUES,
+      }),
+    ).toBeNull();
+  });
+
+  it('filters OperationsService.list by normalized BOAMP famille (Ticket 09)', async () => {
+    const mockPrisma = {
+      operationBTP: {
+        count: jest.fn(async () => 0),
+        findMany: jest.fn(async () => []),
+      },
+    } as unknown as PrismaService;
+
+    const service = new OperationsService(mockPrisma);
+    await service.list({ famille: ' fns ', only5m: false });
+
+    expect(mockPrisma.operationBTP.count).toHaveBeenCalledWith({
+      where: { famille: 'FNS' },
+    });
   });
 });

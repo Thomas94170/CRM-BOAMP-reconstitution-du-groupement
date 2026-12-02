@@ -63,6 +63,17 @@ export interface LotDetail {
   titulaireSiret: string | null;
 }
 
+export interface AgenceLocaleDetail {
+  id: string;
+  siret: string;
+  nomCommercial: string | null;
+  adresse: string | null;
+  codePostal: string | null;
+  commune: string | null;
+  codeDepartement: string | null;
+  estSiege: boolean;
+}
+
 export interface IntervenantDetail {
   id: string;
   nomSociete: string;
@@ -71,6 +82,11 @@ export interface IntervenantDetail {
   role: string;
   confiance: number;
   statutVerification: string;
+  verrouilleManuel?: boolean;
+  distanceKm?: number | null;
+  isSiegeParDefaut?: boolean;
+  agenceLocale?: AgenceLocaleDetail | null;
+  availableAgences?: AgenceLocaleDetail[];
 }
 
 export interface AvisMarcheDetail {
@@ -143,6 +159,33 @@ export interface RapprochementCandidatSummary {
     stade: string;
     montantTotal: number | null;
   };
+}
+
+export type EstimatedPotential = 'POTENTIEL_5M' | 'TRANCHE_FNS';
+
+export function estimateOperationPotential(input: {
+  montantTotal: number | null | undefined;
+  famille: string | null | undefined;
+  stade: string;
+  cpvCodes?: string[];
+}): EstimatedPotential | null {
+  if (input.montantTotal !== null && input.montantTotal !== undefined) {
+    return null;
+  }
+
+  const famille = input.famille?.trim().toUpperCase();
+  const isTravaux =
+    input.stade === StadeOperation.TRAVAUX_ATTRIBUES ||
+    input.stade === StadeOperation.CONCEPTION_REALISATION ||
+    (input.cpvCodes ?? []).some((code) => code.startsWith('45'));
+
+  if (famille === 'JOUE' && isTravaux) {
+    return 'POTENTIEL_5M';
+  }
+  if (famille === 'FNS') {
+    return 'TRANCHE_FNS';
+  }
+  return null;
 }
 
 export function formatMontantEur(montant: number | null | undefined): string {
