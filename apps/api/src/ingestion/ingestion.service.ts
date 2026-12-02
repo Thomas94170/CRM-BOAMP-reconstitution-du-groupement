@@ -1,4 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { EmbeddingsService } from '../embeddings/embeddings.service';
+import { LoiMopMatcherService } from '../matching/loi-mop.matcher';
 import { MatchingService } from '../matching/matching.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BoampClient } from './boamp.client';
@@ -16,6 +18,8 @@ export class IngestionService {
     @Inject(BoampClient) private readonly boampClient: BoampClient,
     @Optional() @Inject(MatchingService) private readonly matchingService?: MatchingService,
     @Optional() @Inject(DecpService) private readonly decpService?: DecpService,
+    @Optional() @Inject(EmbeddingsService) private readonly embeddingsService?: EmbeddingsService,
+    @Optional() @Inject(LoiMopMatcherService) private readonly loiMopMatcher?: LoiMopMatcherService,
   ) {}
 
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {
@@ -99,6 +103,10 @@ export class IngestionService {
     }
 
     const eligible5m = notice.montant !== null && notice.montant >= ELIGIBILITY_THRESHOLD_EUR;
+    const vector = this.embeddingsService
+      ? await this.embeddingsService.generateEmbedding(notice.objet)
+      : null;
+
     const avisCreateData = {
       idweb: notice.idweb,
       numeroConsultation: notice.numeroConsultation,
@@ -118,11 +126,25 @@ export class IngestionService {
       donneesRaw: notice.donneesRaw,
     };
 
-    const relatedOperationId = await this.findRelatedOperationId(notice);
+    let relatedOperationId = await this.findRelatedOperationId(notice);
+    if (!relatedOperationId && this.loiMopMatcher) {
+      const match = await this.loiMopMatcher.findBestUpstreamMatch({
+        objet: notice.objet,
+        nomAcheteur: notice.nomAcheteur,
+        siretAcheteur: notice.siretAcheteur,
+        datePublication: notice.datePublication,
+        stade: notice.stade,
+        vector,
+      });
+      if (match?.decision === 'AUTO_MERGE') {
+        relatedOperationId = match.operationId;
+      }
+    }
 
     let targetOperationId: string;
+    let createdAvisId: string | undefined;
     if (relatedOperationId) {
-      await this.prisma.avisMarche.create({
+      const createdAvis = await this.prisma.avisMarche.create({
         data: {
           ...avisCreateData,
           operationId: relatedOperationId,
@@ -138,6 +160,7 @@ export class IngestionService {
         },
       });
       targetOperationId = relatedOperationId;
+      createdAvisId = createdAvis.id;
     } else {
       const createdOp = await this.prisma.operationBTP.create({
         data: {
@@ -170,8 +193,14 @@ export class IngestionService {
             create: avisCreateData,
           },
         },
+        include: { avis: { select: { id: true } } },
       });
       targetOperationId = createdOp.id;
+      createdAvisId = createdOp.avis?.[0]?.id;
+    }
+
+    if (vector && createdAvisId && this.embeddingsService) {
+      await this.embeddingsService.saveAvisEmbedding(createdAvisId, vector);
     }
 
     if (this.matchingService) {
