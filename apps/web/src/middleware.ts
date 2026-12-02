@@ -5,15 +5,10 @@ const PUBLIC_PATHS = ['/login', '/forgot-password', '/reset-password'];
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession =
-    Boolean(request.cookies.get('access_token')?.value) ||
-    Boolean(request.cookies.get('refresh_token')?.value);
+    Boolean(request.cookies.get('crm_access_token')?.value) ||
+    Boolean(request.cookies.get('crm_refresh_token')?.value);
 
-  const isPublic = PUBLIC_PATHS.includes(pathname);
-
-  if (isPublic) {
-    if (hasSession && pathname === '/login') {
-      return NextResponse.redirect(new URL('/', request.url));
-    }
+  if (PUBLIC_PATHS.includes(pathname)) {
     return NextResponse.next();
   }
 

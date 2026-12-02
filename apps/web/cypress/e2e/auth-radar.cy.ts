@@ -86,7 +86,7 @@ describe('Auth & Radar Chantiers E2E', () => {
     cy.get('button[type="submit"]').click();
 
     cy.wait('@loginReq');
-    cy.setCookie('access_token', 'e2e-session-token');
+    cy.setCookie('crm_access_token', 'e2e-session-token');
     cy.visit('/');
     cy.wait('@opsReq').its('request.url').should('include', 'only5m=true');
 
