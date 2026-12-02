@@ -2,19 +2,32 @@ import { buildLinkedInBooleanQuery, RoleIntervenant } from '@crm/shared';
 import { ContactsService } from '../src/contacts/contacts.service';
 
 describe('LinkedIn Boolean Query Builder (Ticket 07 — US-3.1)', () => {
-  it('builds Constructeur boolean query for MANDATAIRE with local agency city', () => {
+  it('builds Constructeur boolean query for MANDATAIRE with local agency city and strips legal suffixes', () => {
     const res = buildLinkedInBooleanQuery({
-      nomSociete: 'DEMATHIEU BARD',
+      nomSociete: 'SAS DEMATHIEU BARD',
       role: RoleIntervenant.MANDATAIRE,
       commune: 'LONGVIC',
       codeDepartement: '21',
     });
 
     expect(res.query).toContain('"DEMATHIEU BARD"');
-    expect(res.query).toContain('"LONGVIC"');
+    expect(res.query).not.toContain('SAS');
+    expect(res.query).toContain('LONGVIC');
+    expect(res.query).not.toContain('"21"');
     expect(res.query).toContain('"Directeur d\'agence"');
     expect(res.query).toContain('"Directeur de travaux"');
     expect(res.url).toMatch(/^https:\/\/www\.linkedin\.com\/search\/results\/people\/\?keywords=/);
+  });
+
+  it('omits numeric department code when commune is missing to avoid 0 LinkedIn results', () => {
+    const res = buildLinkedInBooleanQuery({
+      nomSociete: 'ATLANTIC MARINE',
+      role: RoleIntervenant.MANDATAIRE,
+      codeDepartement: '22',
+    });
+
+    expect(res.query).toContain('"ATLANTIC MARINE"');
+    expect(res.query).not.toContain('22');
   });
 
   it('builds Architecte/MOEX query for COTRAITANT_ARCHI and MOEX', () => {
@@ -24,20 +37,20 @@ describe('LinkedIn Boolean Query Builder (Ticket 07 — US-3.1)', () => {
       commune: 'Dijon',
     });
 
-    expect(res.query).toContain('"Architecte associé"');
-    expect(res.query).toContain('"Économiste de la construction"');
+    expect(res.query).toContain('"Architecte"');
+    expect(res.query).toContain('"Économiste"');
   });
 
-  it('builds Acheteur public query for ACHETEUR', () => {
+  it('builds Acheteur public query for ACHETEUR without numeric department code', () => {
     const res = buildLinkedInBooleanQuery({
       nomSociete: 'CHU Dijon Bourgogne',
       role: RoleIntervenant.ACHETEUR,
       codeDepartement: '21',
     });
 
-    expect(res.query).toContain('"Ingénieur hospitalier"');
+    expect(res.query).toContain('"Directeur technique"');
     expect(res.query).toContain('"Conducteur d\'opérations"');
-    expect(res.query).toContain('21');
+    expect(res.query).not.toContain('"21"');
   });
 });
 

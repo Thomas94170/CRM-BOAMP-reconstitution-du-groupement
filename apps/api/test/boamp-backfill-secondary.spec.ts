@@ -100,4 +100,35 @@ describe('BOAMP Backfill (-24m) & Secondary Upstream Query (Ticket 04b)', () => 
 
     fetchSpy.mockRestore();
   });
+
+  it('backfills BTP notices month by month without exceeding per-query limits', async () => {
+    const fetchRangeSpy = jest.fn(async () => [
+      {
+        idweb: '26-MONTH-1',
+        nature: 'ATTRIBUTION',
+        objet: 'Construction groupe scolaire',
+        nomacheteur: 'Ville de Lyon',
+        dateparution: '2026-10-15',
+        type_marche: ['TRAVAUX'],
+        famille: 'JOUE',
+      },
+    ]);
+
+    const mockBoampClient = {
+      fetchBtpNoticesForRange: fetchRangeSpy,
+    } as unknown as BoampClient;
+
+    const mockPrisma = {
+      avisMarche: {
+        findUnique: jest.fn(async () => ({ id: 'already-in-db' })),
+      },
+    } as unknown as PrismaService;
+
+    const service = new IngestionService(mockPrisma, mockBoampClient);
+    const result = await service.backfillMonthlyHistory(2, 1);
+
+    expect(result.monthsProcessed).toBe(2);
+    expect(fetchRangeSpy).toHaveBeenCalledTimes(2);
+    expect(result.fetched).toBe(2);
+  });
 });

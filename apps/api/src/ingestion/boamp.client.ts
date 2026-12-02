@@ -41,6 +41,16 @@ export class BoampClient {
     return this.queryBoamp(where, limit, offset);
   }
 
+  async fetchBtpNoticesForRange(
+    fromIso: string,
+    toIso: string,
+    limit = 100,
+    offset = 0,
+  ): Promise<Array<Record<string, unknown>>> {
+    const where = `nature='ATTRIBUTION' AND dateparution>='${fromIso}' AND dateparution<'${toIso}' AND ((type_marche='TRAVAUX' AND (famille='JOUE' OR famille='FNS')) OR search(objet, 'maîtrise d oeuvre') OR search(objet, 'architecture'))`;
+    return this.queryBoamp(where, limit, offset);
+  }
+
   async fetchMoeBackfill(months = 24, limit = 100, offset = 0): Promise<Array<Record<string, unknown>>> {
     const fromDate = new Date();
     fromDate.setMonth(fromDate.getMonth() - months);
