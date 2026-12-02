@@ -67,6 +67,38 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     return { fetched, created, skipped };
   }
 
+  async backfillMonthlyHistory(
+    months = 24,
+    maxPagesPerMonth = 5,
+  ): Promise<{ monthsProcessed: number; fetched: number; created: number; skipped: number }> {
+    let monthsProcessed = 0;
+    let fetched = 0;
+    let created = 0;
+    let skipped = 0;
+
+    const now = new Date();
+    for (let m = 0; m < months; m += 1) {
+      const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - m, 1));
+      const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - m + 1, 1));
+      const fromIso = start.toISOString().slice(0, 10);
+      const toIso = end.toISOString().slice(0, 10);
+
+      for (let page = 0; page < maxPagesPerMonth; page += 1) {
+        const batch = await this.boampClient.fetchBtpNoticesForRange(fromIso, toIso, 100, page * 100);
+        if (batch.length === 0) break;
+        const res = await this.ingestRawRecords(batch, true);
+        fetched += res.fetched;
+        created += res.created;
+        skipped += res.skipped;
+        if (batch.length < 100) break;
+      }
+
+      monthsProcessed += 1;
+    }
+
+    return { monthsProcessed, fetched, created, skipped };
+  }
+
   async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {
     const rawRecords = await this.boampClient.fetchBtpNotices(limit, 0);
     const boampResult = await this.ingestRawRecords(rawRecords);

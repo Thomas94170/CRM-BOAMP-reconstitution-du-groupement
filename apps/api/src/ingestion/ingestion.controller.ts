@@ -25,6 +25,17 @@ export class IngestionController {
     return this.ingestionService.backfillUpstreamMoe(months, pages);
   }
 
+  @Post('boamp/backfill-history')
+  @HttpCode(HttpStatus.OK)
+  async backfillMonthlyHistory(
+    @Query('months') monthsRaw?: string,
+    @Query('pagesPerMonth') pagesPerMonthRaw?: string,
+  ) {
+    const months = Math.min(Math.max(Number(monthsRaw) || 24, 1), 36);
+    const pagesPerMonth = Math.min(Math.max(Number(pagesPerMonthRaw) || 5, 1), 10);
+    return this.ingestionService.backfillMonthlyHistory(months, pagesPerMonth);
+  }
+
   @Post('decp/ingest')
   @HttpCode(HttpStatus.OK)
   async ingestDecp(@Body() body: IngestDecpDto) {
