@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, AlertTriangle, Building2, Lock, MapPin } from 'lucide-react';
 import { formatMontantEur, OperationBtpDetail } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
 
@@ -22,14 +22,38 @@ export default function OperationDetailPage() {
   const [operation, setOperation] = useState<OperationBtpDetail | null>(null);
   const [tab, setTab] = useState<TabKey>('equipe');
   const [loading, setLoading] = useState(true);
+  const [resolvingAgences, setResolvingAgences] = useState(false);
+
+  const loadOperation = useCallback(async (id: string) => {
+    const data = await apiFetch<OperationBtpDetail>(`/operations/${id}`);
+    setOperation(data);
+  }, []);
 
   useEffect(() => {
     if (!params?.id) return;
     setLoading(true);
-    apiFetch<OperationBtpDetail>(`/operations/${params.id}`)
-      .then(setOperation)
-      .finally(() => setLoading(false));
-  }, [params?.id]);
+    loadOperation(params.id).finally(() => setLoading(false));
+  }, [params?.id, loadOperation]);
+
+  const handleResolveAgences = async () => {
+    if (!operation) return;
+    setResolvingAgences(true);
+    try {
+      await apiFetch(`/operations/${operation.id}/resolve-agences`, { method: 'POST' });
+      await loadOperation(operation.id);
+    } finally {
+      setResolvingAgences(false);
+    }
+  };
+
+  const handleAssignAgence = async (intervenantId: string, agenceLocaleId: string) => {
+    if (!operation || !agenceLocaleId) return;
+    await apiFetch(`/operations/intervenants/${intervenantId}/agence`, {
+      method: 'PATCH',
+      body: JSON.stringify({ agenceLocaleId }),
+    });
+    await loadOperation(operation.id);
+  };
 
   if (loading) {
     return <div className="p-8 text-sm text-slate-500">Chargement de la Fiche Chantier 360°...</div>;
@@ -185,42 +209,108 @@ export default function OperationDetailPage() {
 
       {/* Contenu Onglet 1 : Grille 3 colonnes Intervenants (Prop 3B) */}
       {tab === 'equipe' && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {operation.intervenants.length === 0 ? (
-            <div className="col-span-full rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
-              Aucun intervenant extrait pour cette opération.
-            </div>
-          ) : (
-            operation.intervenants.map((intervenant) => (
-              <div key={intervenant.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
-                      ROLE_BADGE[intervenant.role] ?? 'bg-slate-100 text-slate-700 border-slate-300'
-                    }`}
-                  >
-                    {intervenant.role}
-                  </span>
-                  {intervenant.statutVerification === 'A_VERIFIER' && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                      <AlertTriangle className="h-3 w-3" />
-                      A_VERIFIER
-                    </span>
-                  )}
-                </div>
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">
+              Agences locales résolues via SIREN &amp; proximité chantier (&le; 80 km).
+            </p>
+            <button
+              type="button"
+              onClick={handleResolveAgences}
+              disabled={resolvingAgences}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              {resolvingAgences ? 'Résolution en cours...' : 'Résoudre agences locales'}
+            </button>
+          </div>
 
-                <div className="text-sm font-bold text-slate-900">{intervenant.nomSociete}</div>
-
-                <div className="font-mono-tabular text-[11px] text-slate-500">
-                  {intervenant.siret ? `SIRET ${intervenant.siret}` : 'SIRET non renseigné'}
-                </div>
-
-                <div className="font-mono-tabular text-[11px] text-slate-400">
-                  Confiance : {Math.round(intervenant.confiance * 100)}%
-                </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {operation.intervenants.length === 0 ? (
+              <div className="col-span-full rounded-lg border border-slate-200 bg-white p-6 text-sm text-slate-500">
+                Aucun intervenant extrait pour cette opération.
               </div>
-            ))
-          )}
+            ) : (
+              operation.intervenants.map((intervenant) => (
+                <div key={intervenant.id} className="space-y-2.5 rounded-lg border border-slate-200 bg-white p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                        ROLE_BADGE[intervenant.role] ?? 'bg-slate-100 text-slate-700 border-slate-300'
+                      }`}
+                    >
+                      {intervenant.role}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      {intervenant.isSiegeParDefaut && (
+                        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                          SIEGE_PAR_DEFAUT
+                        </span>
+                      )}
+                      {intervenant.verrouilleManuel && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                          <Lock className="h-2.5 w-2.5" />
+                          Verrouillé
+                        </span>
+                      )}
+                      {intervenant.statutVerification === 'A_VERIFIER' && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                          <AlertTriangle className="h-3 w-3" />
+                          A_VERIFIER
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-sm font-bold text-slate-900">{intervenant.nomSociete}</div>
+
+                  <div className="font-mono-tabular text-[11px] text-slate-500">
+                    {intervenant.siret ? `SIRET ${intervenant.siret}` : 'SIRET non renseigné'}
+                  </div>
+
+                  {intervenant.agenceLocale && (
+                    <div className="space-y-1 rounded-md border border-slate-100 bg-slate-50 p-2.5 text-[11px] text-slate-700">
+                      <div className="font-semibold text-slate-900">
+                        {intervenant.agenceLocale.nomCommercial ??
+                          intervenant.agenceLocale.commune ??
+                          'Agence locale'}
+                      </div>
+                      {intervenant.agenceLocale.adresse && (
+                        <div className="text-slate-600">{intervenant.agenceLocale.adresse}</div>
+                      )}
+                      {intervenant.distanceKm != null && (
+                        <div className="inline-flex items-center gap-1 font-mono-tabular font-semibold text-blue-700">
+                          <MapPin className="h-3 w-3" />
+                          {intervenant.distanceKm} km du chantier
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {intervenant.availableAgences && intervenant.availableAgences.length > 1 && (
+                    <div className="pt-1">
+                      <select
+                        aria-label={`Agence locale pour ${intervenant.nomSociete}`}
+                        value={intervenant.agenceLocale?.id ?? ''}
+                        onChange={(e) => handleAssignAgence(intervenant.id, e.target.value)}
+                        className="w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-700"
+                      >
+                        {intervenant.availableAgences.map((agence) => (
+                          <option key={agence.id} value={agence.id}>
+                            {agence.nomCommercial ?? agence.commune ?? agence.siret} ({agence.codeDepartement ?? '—'})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="font-mono-tabular text-[11px] text-slate-400">
+                    Confiance : {Math.round(intervenant.confiance * 100)}%
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
 

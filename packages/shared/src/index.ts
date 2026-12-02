@@ -63,6 +63,17 @@ export interface LotDetail {
   titulaireSiret: string | null;
 }
 
+export interface AgenceLocaleDetail {
+  id: string;
+  siret: string;
+  nomCommercial: string | null;
+  adresse: string | null;
+  codePostal: string | null;
+  commune: string | null;
+  codeDepartement: string | null;
+  estSiege: boolean;
+}
+
 export interface IntervenantDetail {
   id: string;
   nomSociete: string;
@@ -71,6 +82,11 @@ export interface IntervenantDetail {
   role: string;
   confiance: number;
   statutVerification: string;
+  verrouilleManuel?: boolean;
+  distanceKm?: number | null;
+  isSiegeParDefaut?: boolean;
+  agenceLocale?: AgenceLocaleDetail | null;
+  availableAgences?: AgenceLocaleDetail[];
 }
 
 export interface AvisMarcheDetail {

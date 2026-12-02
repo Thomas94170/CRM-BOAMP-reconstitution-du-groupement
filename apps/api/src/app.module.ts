@@ -7,9 +7,17 @@ import { HealthController } from './health.controller';
 import { IngestionModule } from './ingestion/ingestion.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { SireneModule } from './sirene/sirene.module';
 
 @Module({
-  imports: [PrismaModule, AuthModule, EmbeddingsModule, IngestionModule, OperationsModule],
+  imports: [
+    PrismaModule,
+    AuthModule,
+    EmbeddingsModule,
+    IngestionModule,
+    OperationsModule,
+    SireneModule,
+  ],
   controllers: [HealthController],
   providers: [
     {

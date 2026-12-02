@@ -14,5 +14,7 @@ export type {
   AvisMarche,
   Lot,
   Intervenant,
+  Entreprise,
+  AgenceLocale,
   RapprochementCandidat,
 } from '@prisma/client';

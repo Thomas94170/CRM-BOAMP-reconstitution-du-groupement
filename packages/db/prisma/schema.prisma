@@ -169,21 +169,63 @@ model Intervenant {
   id                 String             @id @default(cuid())
   operationId        String             @map("operation_id")
   lotId              String?            @map("lot_id")
+  agenceLocaleId     String?            @map("agence_locale_id")
   nomSociete         String             @map("nom_societe")
   siret              String?
   role               RoleIntervenant
   confiance          Float              @default(1)
+  distanceKm         Float?             @map("distance_km")
+  isSiegeParDefaut   Boolean            @default(false) @map("is_siege_par_defaut")
   statutVerification StatutVerification @default(VALIDE) @map("statut_verification")
   verrouilleManuel   Boolean            @default(false) @map("verrouille_manuel")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
-  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
-  lot       Lot?         @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  lot          Lot?          @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  agenceLocale AgenceLocale? @relation(fields: [agenceLocaleId], references: [id], onDelete: SetNull)
 
   @@index([operationId])
   @@index([role])
+  @@index([agenceLocaleId])
   @@map("intervenants")
+}
+
+model Entreprise {
+  id         String   @id @default(cuid())
+  siren      String   @unique
+  nomComplet String   @map("nom_complet")
+  naf        String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  agences AgenceLocale[]
+
+  @@map("entreprises")
+}
+
+model AgenceLocale {
+  id                String   @id @default(cuid())
+  entrepriseId      String   @map("entreprise_id")
+  siret             String   @unique
+  nomCommercial     String?  @map("nom_commercial")
+  adresse           String?
+  codePostal        String?  @map("code_postal")
+  commune           String?
+  codeDepartement   String?  @map("code_departement")
+  latitude          Float?
+  longitude         Float?
+  etatAdministratif String   @default("A") @map("etat_administratif")
+  estSiege          Boolean  @default(false) @map("est_siege")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  entreprise   Entreprise    @relation(fields: [entrepriseId], references: [id], onDelete: Cascade)
+  intervenants Intervenant[]
+
+  @@index([entrepriseId])
+  @@index([codeDepartement])
+  @@map("agences_locales")
 }
 
 enum StatutRapprochement {
