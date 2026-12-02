@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { MatchingService } from '../matching/matching.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { DecpClient } from './decp.client';
 
 export interface DecpRecordInput {
   uid: string;
@@ -21,7 +22,16 @@ export class DecpService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Optional() @Inject(MatchingService) private readonly matchingService?: MatchingService,
+    @Optional() @Inject(DecpClient) private readonly decpClient?: DecpClient,
   ) {}
+
+  async syncForBuyerSirets(sirets: string[], limit = 50) {
+    if (!this.decpClient) {
+      return { processed: 0, matchedLots: 0, promotedOperations: 0 };
+    }
+    const records = await this.decpClient.fetchBtpByBuyerSirets(sirets, limit);
+    return this.ingestDecpRecords(records);
+  }
 
   async ingestDecpRecords(records: DecpRecordInput[]): Promise<{
     processed: number;

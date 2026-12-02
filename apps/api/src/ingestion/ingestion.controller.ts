@@ -22,4 +22,12 @@ export class IngestionController {
   async ingestDecp(@Body() body: IngestDecpDto) {
     return this.decpService.ingestDecpRecords(body.records ?? []);
   }
+
+  @Post('decp/sync')
+  @HttpCode(HttpStatus.OK)
+  async syncDecp(@Query('siret') siret?: string, @Query('limit') limitRaw?: string) {
+    const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+    const sirets = siret ? [siret] : [];
+    return this.decpService.syncForBuyerSirets(sirets, limit);
+  }
 }
