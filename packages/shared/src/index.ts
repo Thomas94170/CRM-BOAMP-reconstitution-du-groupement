@@ -137,6 +137,20 @@ export interface OperationBtpDetail {
   avis: AvisMarcheDetail[];
   lots: LotDetail[];
   intervenants: IntervenantDetail[];
+  contacts?: ContactDetail[];
+}
+
+export interface ContactDetail {
+  id: string;
+  operationId: string;
+  agenceLocaleId: string | null;
+  nomComplet: string;
+  poste: string | null;
+  email: string | null;
+  telephone: string | null;
+  linkedinUrl: string | null;
+  notes: string | null;
+  agenceLocale?: AgenceLocaleDetail | null;
 }
 
 export interface RapprochementCandidatSummary {
@@ -186,6 +200,33 @@ export function estimateOperationPotential(input: {
     return 'TRANCHE_FNS';
   }
   return null;
+}
+
+export function buildLinkedInBooleanQuery(input: {
+  nomSociete: string;
+  role: string;
+  commune?: string | null;
+  codeDepartement?: string | null;
+}): { query: string; url: string } {
+  const roleTitles =
+    input.role === RoleIntervenant.ACHETEUR
+      ? '("Directeur des travaux" OR "Responsable opérations" OR "Ingénieur hospitalier" OR "Conducteur d\'opérations")'
+      : input.role === RoleIntervenant.COTRAITANT_ARCHI ||
+          input.role === RoleIntervenant.MOEX ||
+          input.role === RoleIntervenant.BET
+        ? '("Architecte associé" OR "Chef de projet" OR "Directeur de travaux" OR "Économiste de la construction")'
+        : '("Directeur d\'agence" OR "Directeur de travaux" OR "Conducteur de travaux" OR "Responsable études de prix")';
+
+  const parts: string[] = [`"${input.nomSociete.trim()}"`, roleTitles];
+  if (input.commune?.trim()) {
+    parts.push(`"${input.commune.trim()}"`);
+  } else if (input.codeDepartement?.trim()) {
+    parts.push(`"${input.codeDepartement.trim()}"`);
+  }
+
+  const query = parts.join(' AND ');
+  const url = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(query)}`;
+  return { query, url };
 }
 
 export function formatMontantEur(montant: number | null | undefined): string {

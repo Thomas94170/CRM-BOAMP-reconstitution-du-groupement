@@ -16,5 +16,6 @@ export type {
   Intervenant,
   Entreprise,
   AgenceLocale,
+  Contact,
   RapprochementCandidat,
 } from '@prisma/client';

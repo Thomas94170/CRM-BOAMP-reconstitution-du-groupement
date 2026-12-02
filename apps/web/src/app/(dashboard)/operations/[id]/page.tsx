@@ -3,9 +3,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, AlertTriangle, Building2, Lock, MapPin } from 'lucide-react';
-import { formatMontantEur, OperationBtpDetail } from '@crm/shared';
+import {
+  ArrowLeft,
+  AlertTriangle,
+  Building2,
+  Copy,
+  Download,
+  ExternalLink,
+  Lock,
+  MapPin,
+  Trash2,
+  UserPlus,
+} from 'lucide-react';
+import { buildLinkedInBooleanQuery, formatMontantEur, OperationBtpDetail } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
 
 type TabKey = 'equipe' | 'lots' | 'timeline';
 
@@ -23,6 +36,14 @@ export default function OperationDetailPage() {
   const [tab, setTab] = useState<TabKey>('equipe');
   const [loading, setLoading] = useState(true);
   const [resolvingAgences, setResolvingAgences] = useState(false);
+  const [copiedIntervenantId, setCopiedIntervenantId] = useState<string | null>(null);
+  const [contactNom, setContactNom] = useState('');
+  const [contactPoste, setContactPoste] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactTel, setContactTel] = useState('');
+  const [contactLinkedin, setContactLinkedin] = useState('');
+  const [contactAgenceId, setContactAgenceId] = useState('');
+  const [savingContact, setSavingContact] = useState(false);
 
   const loadOperation = useCallback(async (id: string) => {
     const data = await apiFetch<OperationBtpDetail>(`/operations/${id}`);
@@ -53,6 +74,64 @@ export default function OperationDetailPage() {
       body: JSON.stringify({ agenceLocaleId }),
     });
     await loadOperation(operation.id);
+  };
+
+  const handleCopyLinkedin = async (intervenantId: string, query: string) => {
+    await navigator.clipboard?.writeText(query);
+    setCopiedIntervenantId(intervenantId);
+    setTimeout(() => setCopiedIntervenantId((prev) => (prev === intervenantId ? null : prev)), 2000);
+  };
+
+  const handleCreateContact = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!operation || !contactNom.trim()) return;
+    setSavingContact(true);
+    try {
+      await apiFetch('/contacts', {
+        method: 'POST',
+        body: JSON.stringify({
+          operationId: operation.id,
+          agenceLocaleId: contactAgenceId || undefined,
+          nomComplet: contactNom.trim(),
+          poste: contactPoste.trim() || undefined,
+          email: contactEmail.trim() || undefined,
+          telephone: contactTel.trim() || undefined,
+          linkedinUrl: contactLinkedin.trim() || undefined,
+        }),
+      });
+      setContactNom('');
+      setContactPoste('');
+      setContactEmail('');
+      setContactTel('');
+      setContactLinkedin('');
+      await loadOperation(operation.id);
+    } finally {
+      setSavingContact(false);
+    }
+  };
+
+  const handleDeleteContact = async (contactId: string) => {
+    if (!operation) return;
+    await apiFetch(`/contacts/${contactId}`, { method: 'DELETE' });
+    await loadOperation(operation.id);
+  };
+
+  const handleExportCsv = async () => {
+    if (!operation) return;
+    const response = await fetch(`${API_URL}/operations/${operation.id}/contacts/export.csv`, {
+      credentials: 'include',
+    });
+    if (!response.ok) return;
+    const csvText = await response.text();
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `contacts-${operation.id}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   if (loading) {
@@ -307,8 +386,169 @@ export default function OperationDetailPage() {
                   <div className="font-mono-tabular text-[11px] text-slate-400">
                     Confiance : {Math.round(intervenant.confiance * 100)}%
                   </div>
+
+                  {(() => {
+                    const linkedin = buildLinkedInBooleanQuery({
+                      nomSociete: intervenant.nomSociete,
+                      role: intervenant.role,
+                      commune: intervenant.agenceLocale?.commune ?? operation.lieuExecution,
+                      codeDepartement:
+                        intervenant.agenceLocale?.codeDepartement ?? operation.codeDepartement,
+                    });
+                    return (
+                      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyLinkedin(intervenant.id, linkedin.query)}
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100"
+                        >
+                          <Copy className="h-3 w-3" />
+                          {copiedIntervenantId === intervenant.id ? 'Copié !' : 'Copier requête LinkedIn'}
+                        </button>
+                        <a
+                          href={linkedin.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          Ouvrir LinkedIn
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    );
+                  })()}
                 </div>
               ))
+            )}
+          </div>
+
+          {/* Contacts identifiés & Export CSV (Ticket 07) */}
+          <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Contacts identifiés ({operation.contacts?.length ?? 0})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Rattachement par agence locale (dédupliqués par LinkedIn / email) et export CSV avec contexte chantier.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Exporter CSV
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateContact} className="grid grid-cols-1 gap-2 md:grid-cols-6">
+              <input
+                type="text"
+                required
+                placeholder="Nom complet *"
+                value={contactNom}
+                onChange={(e) => setContactNom(e.target.value)}
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Poste (ex. Directeur d'agence)"
+                value={contactPoste}
+                onChange={(e) => setContactPoste(e.target.value)}
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="email"
+                placeholder="Email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                placeholder="Téléphone"
+                value={contactTel}
+                onChange={(e) => setContactTel(e.target.value)}
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="url"
+                placeholder="URL LinkedIn"
+                value={contactLinkedin}
+                onChange={(e) => setContactLinkedin(e.target.value)}
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs"
+              />
+              <div className="flex gap-1.5">
+                <select
+                  aria-label="Agence associée"
+                  value={contactAgenceId}
+                  onChange={(e) => setContactAgenceId(e.target.value)}
+                  className="min-w-0 flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs"
+                >
+                  <option value="">Agence (optionnel)</option>
+                  {operation.intervenants
+                    .filter((i) => i.agenceLocale)
+                    .map((i) => (
+                      <option key={i.agenceLocale!.id} value={i.agenceLocale!.id}>
+                        {i.agenceLocale!.nomCommercial ?? i.nomSociete}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={savingContact}
+                  className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Enregistrer contact
+                </button>
+              </div>
+            </form>
+
+            {(operation.contacts?.length ?? 0) === 0 ? (
+              <p className="text-xs text-slate-400">Aucun contact enregistré pour ce chantier.</p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {operation.contacts!.map((contact) => (
+                  <div key={contact.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-slate-900">
+                        {contact.nomComplet}
+                        {contact.poste && <span className="ml-2 font-normal text-slate-500">· {contact.poste}</span>}
+                      </div>
+                      <div className="flex flex-wrap gap-3 text-[11px] text-slate-600">
+                        {contact.agenceLocale && (
+                          <span className="font-medium text-blue-700">
+                            {contact.agenceLocale.nomCommercial ?? contact.agenceLocale.commune}
+                          </span>
+                        )}
+                        {contact.email && <span>{contact.email}</span>}
+                        {contact.telephone && <span className="font-mono-tabular">{contact.telephone}</span>}
+                        {contact.linkedinUrl && (
+                          <a
+                            href={contact.linkedinUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold text-blue-600 hover:underline"
+                          >
+                            Profil LinkedIn ↗
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteContact(contact.id)}
+                      aria-label={`Supprimer ${contact.nomComplet}`}
+                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>
