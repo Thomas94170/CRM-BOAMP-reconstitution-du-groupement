@@ -118,4 +118,37 @@ describe('Module Auth — Parcours E2E Complet (Cypress)', () => {
     cy.wait('@logoutReq');
     cy.url().should('include', '/login');
   });
+
+  it('gère les cas incohérents : identifiant inconnu sur /forgot-password et mot de passe < 8 car. sur /security', () => {
+    cy.intercept('POST', '**/auth/send-reset-link', {
+      statusCode: 200,
+      body: { message: 'Si un compte existe pour cet email, un lien de réinitialisation a été généré.' },
+    }).as('unknownForgot');
+
+    cy.visit('/forgot-password');
+    cy.get('input[type="email"]').type('personne-inconnue@example.com');
+    cy.get('button[type="submit"]').click();
+    cy.wait('@unknownForgot');
+    cy.contains('Si un compte existe pour cet email').should('be.visible');
+
+    cy.setCookie('crm_access_token', 'e2e-token');
+    cy.intercept('GET', '**/auth/me', {
+      statusCode: 200,
+      body: {
+        user: {
+          id: 'user_thomas',
+          email: 'thomas.devweb94@gmail.com',
+          name: 'Thomas',
+          role: 'ADMIN',
+        },
+      },
+    });
+    cy.intercept('POST', '**/auth/change-password').as('shortPwdReq');
+
+    cy.visit('/security');
+    cy.get('input[type="password"]').eq(0).type('Thomas1985!!!');
+    cy.get('input[type="password"]').eq(1).type('court');
+    cy.get('button[type="submit"]').click();
+    cy.contains('Le nouveau mot de passe doit contenir au moins 8 caractères.').should('be.visible');
+  });
 });

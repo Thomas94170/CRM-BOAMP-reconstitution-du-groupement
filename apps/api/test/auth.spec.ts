@@ -230,4 +230,49 @@ describe('AuthModule & Guard — Suite complète (Jest)', () => {
     expect(okReset.body.ok).toBe(true);
     expect(mockUser.resetTokenHash).toBeNull();
   });
+
+  it('handles unknown email, invalid email format, short password (<8), expired reset token, and inactive user', async () => {
+    // 1. Identifiant inconnu au login -> 401 générique
+    const unknownLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'inconnu@example.com', password: 'Thomas1985!!!' });
+    expect(unknownLogin.status).toBe(401);
+
+    // 2. Format email invalide -> 400 validation DTO
+    const badEmailLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'pas-un-email', password: 'Thomas1985!!!' });
+    expect(badEmailLogin.status).toBe(400);
+
+    // 3. Mot de passe oublié avec email inconnu -> 200 neutre sans fuite d'information
+    mockUser.resetTokenHash = null;
+    const unknownForgot = await request(app.getHttpServer())
+      .post('/auth/send-reset-link')
+      .send({ email: 'inconnu@example.com' });
+    expect(unknownForgot.status).toBe(200);
+    expect(mockUser.resetTokenHash).toBeNull();
+
+    // 4. Token de réinitialisation expiré -> 400
+    const expiredToken = 'expired-token-999';
+    mockUser.resetTokenHash = createHash('sha256').update(expiredToken).digest('hex');
+    mockUser.resetTokenExpiresAt = new Date(Date.now() - 60_000);
+    const expiredReset = await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token: expiredToken, newPassword: 'Thomas1985!!!' });
+    expect(expiredReset.status).toBe(400);
+
+    // 5. Nouveau mot de passe trop court (< 8 caractères) -> 400 DTO
+    const shortReset = await request(app.getHttpServer())
+      .post('/auth/reset-password')
+      .send({ token: expiredToken, newPassword: '123' });
+    expect(shortReset.status).toBe(400);
+
+    // 6. Utilisateur désactivé (isActive = false) -> 401
+    mockUser.isActive = false;
+    const inactiveLogin = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'thomas.devweb94@gmail.com', password: 'Thomas1985!!!' });
+    expect(inactiveLogin.status).toBe(401);
+    mockUser.isActive = true;
+  });
 });
