@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MatchingModule } from '../matching/matching.module';
 import { BoampClient } from './boamp.client';
+import { DecpClient } from './decp.client';
 import { DecpService } from './decp.service';
 import { IngestionController } from './ingestion.controller';
 import { IngestionService } from './ingestion.service';
@@ -8,7 +9,7 @@ import { IngestionService } from './ingestion.service';
 @Module({
   imports: [MatchingModule],
   controllers: [IngestionController],
-  providers: [BoampClient, IngestionService, DecpService],
+  providers: [BoampClient, DecpClient, IngestionService, DecpService],
   exports: [IngestionService, DecpService],
 })
 export class IngestionModule {}

@@ -1,22 +1,43 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { MatchingService } from '../matching/matching.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { BoampClient } from './boamp.client';
 import { normalizeBoampRecord, NormalizedBoampNotice } from './boamp.normalizer';
+import { DecpService } from './decp.service';
 
 const ELIGIBILITY_THRESHOLD_EUR = 5_000_000;
 
 @Injectable()
 export class IngestionService {
+  private readonly logger = new Logger(IngestionService.name);
+
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(BoampClient) private readonly boampClient: BoampClient,
     @Optional() @Inject(MatchingService) private readonly matchingService?: MatchingService,
+    @Optional() @Inject(DecpService) private readonly decpService?: DecpService,
   ) {}
 
-  async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number }> {
+  async syncRecentBoamp(limit = 50): Promise<{ fetched: number; created: number; skipped: number; decpMatchedLots?: number }> {
     const rawRecords = await this.boampClient.fetchBtpNotices(limit, 0);
-    return this.ingestRawRecords(rawRecords);
+    const boampResult = await this.ingestRawRecords(rawRecords);
+
+    let decpMatchedLots = 0;
+    if (this.decpService) {
+      try {
+        const sirets = rawRecords
+          .map((r) => normalizeBoampRecord(r)?.siretAcheteur)
+          .filter((s): s is string => Boolean(s));
+        if (sirets.length > 0) {
+          const decpRes = await this.decpService.syncForBuyerSirets(sirets, 50);
+          decpMatchedLots = decpRes.matchedLots;
+        }
+      } catch (err) {
+        this.logger.warn(`DECP enrichment skipped: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+
+    return { ...boampResult, decpMatchedLots };
   }
 
   async ingestRawRecords(
