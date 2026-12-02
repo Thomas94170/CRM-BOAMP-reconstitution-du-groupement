@@ -32,12 +32,31 @@ export class MatchingService {
       })),
     });
 
-    await this.prisma.intervenant.deleteMany({ where: { operationId } });
+    const lockedRows =
+      typeof this.prisma.intervenant.findMany === 'function'
+        ? await this.prisma.intervenant.findMany({
+            where: { operationId, verrouilleManuel: true },
+            select: { siret: true, nomSociete: true },
+          })
+        : [];
 
-    if (parsed.length === 0) return 0;
+    const lockedSirets = new Set(lockedRows.map((l) => l.siret).filter(Boolean));
+    const lockedNames = new Set(lockedRows.map((l) => l.nomSociete.trim().toUpperCase()));
+
+    await this.prisma.intervenant.deleteMany({
+      where: { operationId, verrouilleManuel: false },
+    });
+
+    const toInsert = parsed.filter((item) => {
+      if (item.siret && lockedSirets.has(item.siret)) return false;
+      if (lockedNames.has(item.nomSociete.trim().toUpperCase())) return false;
+      return true;
+    });
+
+    if (toInsert.length === 0) return 0;
 
     await this.prisma.intervenant.createMany({
-      data: parsed.map((item) => ({
+      data: toInsert.map((item) => ({
         operationId,
         lotId: item.lotId,
         nomSociete: item.nomSociete,
@@ -48,6 +67,6 @@ export class MatchingService {
       })),
     });
 
-    return parsed.length;
+    return toInsert.length;
   }
 }

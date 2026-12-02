@@ -88,9 +88,11 @@ model OperationBTP {
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")
 
-  avis         AvisMarche[]
-  lots         Lot[]
-  intervenants Intervenant[]
+  avis              AvisMarche[]
+  lots              Lot[]
+  intervenants      Intervenant[]
+  candidatsSource   RapprochementCandidat[] @relation("CandidatSource")
+  candidatsTarget   RapprochementCandidat[] @relation("CandidatTarget")
 
   @@index([codeDepartement])
   @@index([stade])
@@ -172,6 +174,7 @@ model Intervenant {
   role               RoleIntervenant
   confiance          Float              @default(1)
   statutVerification StatutVerification @default(VALIDE) @map("statut_verification")
+  verrouilleManuel   Boolean            @default(false) @map("verrouille_manuel")
   createdAt          DateTime           @default(now()) @map("created_at")
   updatedAt          DateTime           @updatedAt @map("updated_at")
 
@@ -181,4 +184,29 @@ model Intervenant {
   @@index([operationId])
   @@index([role])
   @@map("intervenants")
+}
+
+enum StatutRapprochement {
+  EN_ATTENTE_VALIDATION
+  VALIDEE
+  REJETEE
+}
+
+model RapprochementCandidat {
+  id                String              @id @default(cuid())
+  sourceOperationId String              @map("source_operation_id")
+  targetOperationId String              @map("target_operation_id")
+  scoreHybride      Float               @map("score_hybride")
+  scoreTrgm         Float               @map("score_trgm")
+  scoreVector       Float?              @map("score_vector")
+  statut            StatutRapprochement @default(EN_ATTENTE_VALIDATION)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  sourceOperation OperationBTP @relation("CandidatSource", fields: [sourceOperationId], references: [id], onDelete: Cascade)
+  targetOperation OperationBTP @relation("CandidatTarget", fields: [targetOperationId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceOperationId, targetOperationId])
+  @@index([statut])
+  @@map("rapprochements_candidats")
 }
