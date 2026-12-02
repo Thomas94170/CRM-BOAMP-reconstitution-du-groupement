@@ -27,6 +27,8 @@ interface RadarFiltersState {
   codeDepartement: string;
   stade: string;
   famille: string;
+  year: string;
+  month: string;
   only5m: boolean;
   includeUnknownAmount: boolean;
 }
@@ -37,9 +39,28 @@ const DEFAULT_FILTERS: RadarFiltersState = {
   codeDepartement: '',
   stade: '',
   famille: '',
+  year: '',
+  month: '',
   only5m: false,
   includeUnknownAmount: false,
 };
+
+const MONTH_OPTIONS = [
+  { value: '1', label: 'Janvier' },
+  { value: '2', label: 'Février' },
+  { value: '3', label: 'Mars' },
+  { value: '4', label: 'Avril' },
+  { value: '5', label: 'Mai' },
+  { value: '6', label: 'Juin' },
+  { value: '7', label: 'Juillet' },
+  { value: '8', label: 'Août' },
+  { value: '9', label: 'Septembre' },
+  { value: '10', label: 'Octobre' },
+  { value: '11', label: 'Novembre' },
+  { value: '12', label: 'Décembre' },
+];
+
+const YEAR_OPTIONS = ['2026', '2025', '2024'];
 
 function loadSavedFilters(): RadarFiltersState {
   if (typeof window === 'undefined') return DEFAULT_FILTERS;
@@ -53,6 +74,8 @@ function loadSavedFilters(): RadarFiltersState {
       codeDepartement: typeof parsed.codeDepartement === 'string' ? parsed.codeDepartement : '',
       stade: typeof parsed.stade === 'string' ? parsed.stade : '',
       famille: typeof parsed.famille === 'string' ? parsed.famille : '',
+      year: typeof parsed.year === 'string' ? parsed.year : '',
+      month: typeof parsed.month === 'string' ? parsed.month : '',
       only5m: typeof parsed.only5m === 'boolean' ? parsed.only5m : false,
       includeUnknownAmount:
         typeof parsed.includeUnknownAmount === 'boolean' ? parsed.includeUnknownAmount : false,
@@ -73,6 +96,8 @@ export default function RadarPage() {
   const [codeDepartement, setCodeDepartement] = useState(DEFAULT_FILTERS.codeDepartement);
   const [stade, setStade] = useState(DEFAULT_FILTERS.stade);
   const [famille, setFamille] = useState(DEFAULT_FILTERS.famille);
+  const [year, setYear] = useState(DEFAULT_FILTERS.year);
+  const [month, setMonth] = useState(DEFAULT_FILTERS.month);
   const [only5m, setOnly5m] = useState(DEFAULT_FILTERS.only5m);
   const [includeUnknownAmount, setIncludeUnknownAmount] = useState(DEFAULT_FILTERS.includeUnknownAmount);
   const [loading, setLoading] = useState(true);
@@ -86,6 +111,8 @@ export default function RadarPage() {
     setCodeDepartement(saved.codeDepartement);
     setStade(saved.stade);
     setFamille(saved.famille);
+    setYear(saved.year);
+    setMonth(saved.month);
     setOnly5m(saved.only5m);
     setIncludeUnknownAmount(saved.includeUnknownAmount);
     setHydrated(true);
@@ -100,6 +127,8 @@ export default function RadarPage() {
         codeDepartement,
         stade,
         famille,
+        year,
+        month,
         only5m,
         includeUnknownAmount,
       };
@@ -107,7 +136,7 @@ export default function RadarPage() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [hydrated, page, search, codeDepartement, stade, famille, only5m, includeUnknownAmount]);
+  }, [hydrated, page, search, codeDepartement, stade, famille, year, month, only5m, includeUnknownAmount]);
 
   const loadOperations = useCallback(async () => {
     setLoading(true);
@@ -120,6 +149,8 @@ export default function RadarPage() {
       if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
       if (stade) params.set('stade', stade);
       if (famille) params.set('famille', famille);
+      if (year) params.set('year', year);
+      if (month) params.set('month', month);
       params.set('only5m', String(only5m));
       if (includeUnknownAmount) params.set('includeUnknownAmount', 'true');
 
@@ -139,7 +170,7 @@ export default function RadarPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, codeDepartement, stade, famille, only5m, includeUnknownAmount]);
+  }, [page, search, codeDepartement, stade, famille, year, month, only5m, includeUnknownAmount]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -238,6 +269,53 @@ export default function RadarPage() {
             <option value="FNS">FNS (90 k€ à seuil UE)</option>
             <option value="MAPA">MAPA (&lt; 90 k€)</option>
           </select>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-slate-700">Année</label>
+            <select
+              aria-label="Filtrer par année"
+              value={year}
+              onChange={(e) => {
+                const nextYear = e.target.value;
+                setPage(1);
+                setYear(nextYear);
+                if (!nextYear) setMonth('');
+              }}
+              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-600"
+            >
+              <option value="">Toutes</option>
+              {YEAR_OPTIONS.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-slate-700">Mois</label>
+            <select
+              aria-label="Filtrer par mois"
+              value={month}
+              onChange={(e) => {
+                const nextMonth = e.target.value;
+                setPage(1);
+                setMonth(nextMonth);
+                if (nextMonth && !year) {
+                  setYear(String(new Date().getUTCFullYear()));
+                }
+              }}
+              className="w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs outline-none focus:border-blue-600"
+            >
+              <option value="">Tous</option>
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="space-y-2 border-t border-slate-100 pt-4">
