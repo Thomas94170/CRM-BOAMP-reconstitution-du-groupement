@@ -141,7 +141,7 @@ export default function OperationDetailPage() {
       {(operation.contactNom ||
         operation.contactEmail ||
         operation.contactTelephone ||
-        operation.descripteurLibelles.length > 0 ||
+        (operation.descripteurLibelles?.length ?? 0) > 0 ||
         operation.caracteristiques) && (
         <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 md:grid-cols-2">
           {(operation.contactNom || operation.contactEmail || operation.contactTelephone) && (
@@ -158,14 +158,14 @@ export default function OperationDetailPage() {
             </div>
           )}
 
-          {(operation.descripteurLibelles.length > 0 || operation.caracteristiques) && (
+          {((operation.descripteurLibelles?.length ?? 0) > 0 || operation.caracteristiques) && (
             <div className="space-y-1.5 text-xs">
               <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 Descripteurs &amp; Périmètre
               </div>
-              {operation.descripteurLibelles.length > 0 && (
+              {(operation.descripteurLibelles?.length ?? 0) > 0 && (
                 <div className="flex flex-wrap gap-1.5">
-                  {operation.descripteurLibelles.map((lib) => (
+                  {operation.descripteurLibelles!.map((lib) => (
                     <span
                       key={lib}
                       className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
