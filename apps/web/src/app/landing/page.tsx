@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { motion } from 'motion/react';
 import {
   ArrowRight,
   Building2,
@@ -15,6 +16,42 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
+
+function SplitText({
+  text,
+  italicWord,
+  delayOffset = 0,
+}: {
+  text: string;
+  italicWord?: string;
+  delayOffset?: number;
+}) {
+  const words = text.split(' ');
+  return (
+    <>
+      {words.map((word, idx) => {
+        const isItalic = italicWord && word.replace(/[.,]/g, '') === italicWord;
+        return (
+          <motion.span
+            key={`${word}-${idx}`}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.3 }}
+            transition={{
+              duration: 0.45,
+              delay: delayOffset + idx * 0.06,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className={`inline-block ${isItalic ? 'italic' : ''}`}
+          >
+            {word}
+            {idx < words.length - 1 ? '\u00A0' : ''}
+          </motion.span>
+        );
+      })}
+    </>
+  );
+}
 
 function RevealOnScroll({
   children,
@@ -148,9 +185,9 @@ export default function LandingPage() {
               className="text-5xl font-normal leading-[1.04] tracking-tight text-slate-900 sm:text-6xl"
               style={{ fontFamily: 'var(--font-serif), Georgia, serif' }}
             >
-              Vos chantiers BTP,
+              <SplitText text="Vos chantiers BTP," />
               <br />
-              prêts à démarcher.
+              <SplitText text="prêts à démarcher." delayOffset={0.18} />
             </h1>
 
             <p className="mt-6 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-[15px]">
@@ -332,9 +369,9 @@ export default function LandingPage() {
                 className="text-3xl font-normal leading-tight text-slate-900 sm:text-4xl"
                 style={{ fontFamily: 'var(--font-serif), Georgia, serif' }}
               >
-                GOAMP prépare.
+                <SplitText text="GOAMP prépare." />
                 <br />
-                Vous <em className="italic">démarchez</em>.
+                <SplitText text="Vous démarchez." italicWord="démarchez" delayOffset={0.16} />
               </h2>
               <p className="mt-3 max-w-xs text-xs leading-relaxed text-slate-500">
                 Tout arrive prêt à exploiter : mandataire, architecte, BET, MOEX et décideurs pour les
