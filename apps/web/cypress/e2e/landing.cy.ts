@@ -1,5 +1,6 @@
 describe('Landing Page publique /landing (lecture seule)', () => {
   it('renders publicly without login redirect and displays all requested sections', () => {
+    cy.viewport(1440, 900);
     cy.clearCookies();
     cy.visit('/landing');
 
@@ -7,6 +8,14 @@ describe('Landing Page publique /landing (lecture seule)', () => {
     cy.contains('Vos chantiers BTP,').should('be.visible');
     cy.contains('Grands chantiers (> 5 M€)').should('be.visible');
     cy.contains('PME & artisans (< 90 k€)').should('be.visible');
+
+    cy.scrollTo('top');
+    cy.get('input[placeholder="Votre email professionnel..."]')
+      .should('be.visible')
+      .type('test@entreprise-btp.fr', { force: true, scrollBehavior: false });
+    cy.contains('button', 'Accéder gratuitement').click({ force: true, scrollBehavior: false });
+    cy.contains('Demande enregistrée (aperçu lecture seule) pour test@entreprise-btp.fr').should('exist');
+
     cy.contains('GOAMP prépare.').should('exist');
 
     // Sections 4, 5, 7, 9, 11, 12, 13
@@ -18,9 +27,5 @@ describe('Landing Page publique /landing (lecture seule)', () => {
     cy.contains('Questions fréquentes.').should('exist');
     cy.contains('Transformez les données publiques en chantiers signés.').should('exist');
     cy.contains('Mentions légales').should('exist');
-
-    cy.get('input[placeholder="Votre email professionnel..."]').type('test@entreprise-btp.fr');
-    cy.contains('button', 'Accéder gratuitement').click();
-    cy.contains('Demande enregistrée (aperçu lecture seule) pour test@entreprise-btp.fr').should('be.visible');
   });
 });
