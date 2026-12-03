@@ -28,18 +28,18 @@ function SplitText({
 }) {
   const words = text.split(' ');
   return (
-    <>
+    <span className="inline-block" style={{ clipPath: 'inset(0 -0.1em -0.15em)' }}>
       {words.map((word, idx) => {
         const isItalic = italicWord && word.replace(/[.,]/g, '') === italicWord;
         return (
           <motion.span
             key={`${word}-${idx}`}
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            initial={{ y: '110%' }}
+            whileInView={{ y: '0%' }}
             viewport={{ once: true, amount: 0.3 }}
             transition={{
-              duration: 0.45,
-              delay: delayOffset + idx * 0.06,
+              duration: 0.5,
+              delay: delayOffset + idx * 0.04,
               ease: [0.22, 1, 0.36, 1],
             }}
             className={`inline-block ${isItalic ? 'italic' : ''}`}
@@ -49,7 +49,7 @@ function SplitText({
           </motion.span>
         );
       })}
-    </>
+    </span>
   );
 }
 
