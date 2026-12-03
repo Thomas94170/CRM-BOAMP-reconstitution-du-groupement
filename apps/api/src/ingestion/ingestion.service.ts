@@ -186,9 +186,28 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     return { ...boampResult, decpMatchedLots };
   }
 
-  async syncOpenMapa(limit = 50): Promise<{ fetched: number; created: number; skipped: number }> {
-    const rawRecords = await this.boampClient.fetchOpenMapaNotices(limit, 0);
-    return this.ingestRawRecords(rawRecords, true);
+  async syncOpenMapa(
+    pageSize = 100,
+    maxPages = 10,
+  ): Promise<{ fetched: number; created: number; skipped: number }> {
+    let fetched = 0;
+    let created = 0;
+    let skipped = 0;
+
+    for (let page = 0; page < maxPages; page += 1) {
+      const offset = page * pageSize;
+      const rawRecords = await this.boampClient.fetchOpenMapaNotices(pageSize, offset);
+      const res = await this.ingestRawRecords(rawRecords, true);
+      fetched += res.fetched;
+      created += res.created;
+      skipped += res.skipped;
+
+      if (rawRecords.length < pageSize) {
+        break;
+      }
+    }
+
+    return { fetched, created, skipped };
   }
 
   async ingestRawRecords(
