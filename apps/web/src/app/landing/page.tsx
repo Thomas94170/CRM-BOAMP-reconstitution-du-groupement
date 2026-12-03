@@ -27,38 +27,39 @@ export default function LandingPage() {
 
         const panelHeight = innerPanel.offsetHeight;
         const windowHeight = window.innerHeight;
-        const difference = panelHeight - windowHeight;
-        const fakeScrollRatio = difference > 0 ? difference / (difference + windowHeight) : 0;
+        const panelViewportHeight = panel.offsetHeight || windowHeight - 64;
+        const difference = panelHeight - panelViewportHeight;
+        const fakeScrollRatio =
+          difference > 0 ? difference / (difference + panelViewportHeight) : 0;
+        const dwellPx = Math.round(windowHeight * 0.45);
 
-        if (fakeScrollRatio > 0) {
-          panel.style.marginBottom = `${panelHeight * fakeScrollRatio}px`;
-        }
+        panel.style.marginBottom = `${
+          fakeScrollRatio > 0 ? panelHeight * fakeScrollRatio + dwellPx : dwellPx
+        }px`;
 
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: panel,
-            start: 'top 63px',
-            end: () => (fakeScrollRatio > 0 ? `+=${innerPanel.offsetHeight}` : 'bottom top'),
+            start: 'top 64px',
+            end: () => `+=${Math.max(innerPanel.offsetHeight, panelViewportHeight) + dwellPx}`,
             pinSpacing: false,
             pin: true,
-            scrub: true,
+            scrub: 0.8,
           },
         });
 
         if (fakeScrollRatio > 0) {
           tl.to(innerPanel, {
             yPercent: -100,
-            y: window.innerHeight,
+            y: panelViewportHeight,
             duration: 1 / (1 - fakeScrollRatio) - 1,
             ease: 'none',
           });
         }
 
-        tl.fromTo(
-          panel,
-          { scale: 1, opacity: 1 },
-          { scale: 0.7, opacity: 0.5, duration: 0.9 },
-        ).to(panel, { opacity: 0, duration: 0.1 });
+        tl.to(panel, { scale: 1, opacity: 1, duration: 0.45, ease: 'none' })
+          .to(panel, { scale: 0.85, opacity: 0.4, duration: 0.45, ease: 'power1.inOut' })
+          .to(panel, { opacity: 0, duration: 0.1 });
       });
     }, wrapperRef);
 
