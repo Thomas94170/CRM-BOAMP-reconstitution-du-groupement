@@ -121,4 +121,29 @@ describe('Appels d offres < 90k (Ticket 10) — Normalizer & API Seams', () => {
     expect(res).toEqual({ fetched: 1, created: 1, skipped: 0 });
     expect(createdOps[0].stade).toBe(StadeOperation.CONSULTATION_OUVERTE);
   });
+
+  it('builds BOAMP OpenDataSoft query for open MAPA Travaux notices', async () => {
+    const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ results: [] }),
+    } as Response);
+
+    try {
+      const client = new BoampClient();
+      await client.fetchOpenMapaNotices(20, 5);
+
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const calledUrl = new URL(String(fetchSpy.mock.calls[0][0]));
+      const whereParam = calledUrl.searchParams.get('where') ?? '';
+      expect(whereParam).toContain("nature='APPEL_OFFRE'");
+      expect(whereParam).toContain("famille='MAPA'");
+      expect(whereParam).toContain("type_marche='TRAVAUX'");
+      expect(whereParam).toContain("etat!='ANNULATION'");
+      expect(whereParam).toContain('datelimitereponse>=');
+      expect(calledUrl.searchParams.get('limit')).toBe('20');
+      expect(calledUrl.searchParams.get('offset')).toBe('5');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });
