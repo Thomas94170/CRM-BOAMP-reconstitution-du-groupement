@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, HttpStatus, Inject, Post, Query } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Inject, Optional, Post, Query } from '@nestjs/common';
+import { EmbeddingsService } from '../embeddings/embeddings.service';
 import { DecpService } from './decp.service';
 import { IngestDecpDto } from './dto/ingest-decp.dto';
 import { IngestionService } from './ingestion.service';
@@ -8,6 +9,7 @@ export class IngestionController {
   constructor(
     @Inject(IngestionService) private readonly ingestionService: IngestionService,
     @Inject(DecpService) private readonly decpService: DecpService,
+    @Optional() @Inject(EmbeddingsService) private readonly embeddingsService?: EmbeddingsService,
   ) {}
 
   @Post('boamp/sync')
@@ -15,6 +17,13 @@ export class IngestionController {
   async syncBoamp(@Query('limit') limitRaw?: string) {
     const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
     return this.ingestionService.syncRecentBoamp(limit);
+  }
+
+  @Post('boamp/sync-open')
+  @HttpCode(HttpStatus.OK)
+  async syncOpenMapa(@Query('limit') limitRaw?: string) {
+    const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+    return this.ingestionService.syncOpenMapa(limit);
   }
 
   @Post('boamp/backfill')
@@ -47,6 +56,16 @@ export class IngestionController {
   async backfillDecp(@Query('limit') limitRaw?: string) {
     const limit = Math.min(Math.max(Number(limitRaw) || 250, 1), 1000);
     return this.decpService.backfillFromOperations(limit);
+  }
+
+  @Post('embeddings/backfill')
+  @HttpCode(HttpStatus.OK)
+  async backfillEmbeddings(@Query('limit') limitRaw?: string) {
+    if (!this.embeddingsService) {
+      return { scanned: 0, vectorized: 0, skipped: 0 };
+    }
+    const limit = Math.min(Math.max(Number(limitRaw) || 500, 1), 2000);
+    return this.embeddingsService.backfillMissingEmbeddings(limit);
   }
 
   @Post('decp/ingest')

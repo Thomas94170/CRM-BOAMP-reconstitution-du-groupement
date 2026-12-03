@@ -51,6 +51,7 @@ model RefreshToken {
 // --- Données publiques partagées (BOAMP / DECP) ---
 
 enum StadeOperation {
+  CONSULTATION_OUVERTE
   CONCOURS
   MOE_ATTRIBUE
   MOEX_ATTRIBUE
@@ -84,6 +85,7 @@ model OperationBTP {
   contactEmail        String?        @map("contact_email")
   contactTelephone    String?        @map("contact_telephone")
   descripteurLibelles String[]       @default([]) @map("descripteur_libelles")
+  justifications      String[]       @default([])
   caracteristiques    String?
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")
@@ -95,6 +97,7 @@ model OperationBTP {
   alertes           AlertNotification[]
   candidatsSource   RapprochementCandidat[] @relation("CandidatSource")
   candidatsTarget   RapprochementCandidat[] @relation("CandidatTarget")
+  candidature       Candidature?
 
   @@index([codeDepartement])
   @@index([stade])
@@ -313,4 +316,25 @@ model AlertNotification {
   @@unique([watchlistId, operationId])
   @@index([lu])
   @@map("alert_notifications")
+}
+
+enum StatutCandidature {
+  A_ETUDIER
+  EN_CHIFFRAGE
+  DEPOSEE
+  ABANDONNEE
+}
+
+model Candidature {
+  id          String            @id @default(cuid())
+  operationId String            @unique @map("operation_id")
+  statut      StatutCandidature @default(A_ETUDIER)
+  note        String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@index([statut])
+  @@map("candidatures")
 }

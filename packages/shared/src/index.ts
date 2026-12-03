@@ -4,6 +4,7 @@ export enum UserRole {
 }
 
 export enum StadeOperation {
+  CONSULTATION_OUVERTE = 'CONSULTATION_OUVERTE',
   CONCOURS = 'CONCOURS',
   MOE_ATTRIBUE = 'MOE_ATTRIBUE',
   MOEX_ATTRIBUE = 'MOEX_ATTRIBUE',
@@ -17,6 +18,21 @@ export enum RoleIntervenant {
   BET = 'BET',
   MOEX = 'MOEX',
   ACHETEUR = 'ACHETEUR',
+}
+
+export enum StatutCandidature {
+  A_ETUDIER = 'A_ETUDIER',
+  EN_CHIFFRAGE = 'EN_CHIFFRAGE',
+  DEPOSEE = 'DEPOSEE',
+  ABANDONNEE = 'ABANDONNEE',
+}
+
+export interface CandidatureDetail {
+  id: string;
+  operationId: string;
+  statut: StatutCandidature;
+  note: string | null;
+  updatedAt: string;
 }
 
 export interface UserSession {
@@ -48,6 +64,8 @@ export interface OperationBtpSummary {
   contactEmail: string | null;
   contactTelephone: string | null;
   descripteurLibelles: string[];
+  justifications: string[];
+  candidature?: CandidatureDetail | null;
   avisCount: number;
   lotsCount: number;
   cpvCodes: string[];
@@ -131,6 +149,7 @@ export interface OperationBtpDetail {
   contactEmail: string | null;
   contactTelephone: string | null;
   descripteurLibelles: string[];
+  justifications: string[];
   caracteristiques: string | null;
   createdAt: Date;
   updatedAt: Date;

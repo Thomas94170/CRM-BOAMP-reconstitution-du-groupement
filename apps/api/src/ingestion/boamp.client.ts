@@ -41,6 +41,12 @@ export class BoampClient {
     return this.queryBoamp(where, limit, offset);
   }
 
+  async fetchOpenMapaNotices(limit = 50, offset = 0): Promise<Array<Record<string, unknown>>> {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const where = `nature='APPEL_OFFRE' AND famille='MAPA' AND type_marche='TRAVAUX' AND etat!='ANNULATION' AND datelimitereponse>='${todayIso}'`;
+    return this.queryBoamp(where, limit, offset);
+  }
+
   async fetchBtpNoticesForRange(
     fromIso: string,
     toIso: string,

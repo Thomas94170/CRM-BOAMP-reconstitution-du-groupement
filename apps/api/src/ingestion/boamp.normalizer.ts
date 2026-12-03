@@ -7,6 +7,7 @@ export interface NormalizedBoampNotice {
   objet: string;
   cpv: string[];
   descripteurLibelles: string[];
+  justifications: string[];
   nomAcheteur: string;
   siretAcheteur: string | null;
   codeDepartement: string | null;
@@ -210,6 +211,45 @@ function extractAmount(record: JsonRecord, donnees: JsonRecord): number | null {
   return extractAmountFromDonnees(donnees);
 }
 
+const JUSTIFICATION_LABELS: Record<string, string> = {
+  DC1: 'Formulaire DC1',
+  DC2: 'Formulaire DC2',
+  DC4: 'Déclaration sous-traitance DC4',
+  redressementJudiciaire: 'Attestation non-redressement judiciaire',
+  article2141: 'Déclaration sur l’honneur (art. L2141)',
+  articlesL5212: 'Obligation emploi travailleurs handicapés',
+  articlesD8222: 'Attestation vigilance URSSAF',
+  attestationObligationsFiscales: 'Attestation fiscale',
+  chiffresAffaires: "Chiffres d'affaires",
+  bilans: 'Bilans comptables',
+  effectifs: 'Effectifs',
+  risquesProfessionels: 'Assurance risques professionnels',
+  listeTravaux: 'Références travaux',
+  listeFournituresServices: 'Références fournitures / services',
+  equipementTechnique: 'Moyens techniques / équipements',
+  indicationTitresOperateur: 'Qualifications / titres opérateur',
+  indicationTitresCadres: 'Titres / qualifications encadrement',
+};
+
+function extractJustifications(initial: JsonRecord | undefined): string[] {
+  const raw = asRecord(initial?.justifications);
+  if (!raw) return [];
+
+  const result: string[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'justificationAutre') {
+      const text = firstNonEmptyString(value);
+      if (text) result.push(text);
+      continue;
+    }
+    const label = JUSTIFICATION_LABELS[key];
+    if (label) {
+      result.push(label);
+    }
+  }
+  return result;
+}
+
 export function inferStadeOperation(
   nature: string,
   objet: string,
@@ -219,6 +259,7 @@ export function inferStadeOperation(
   const upperNature = nature.toUpperCase();
   const upperObjet = objet.toUpperCase();
 
+  if (upperNature.includes('APPEL_OFFRE')) return StadeOperation.CONSULTATION_OUVERTE;
   if (upperNature.includes('CONCOURS')) return StadeOperation.CONCOURS;
   if (upperObjet.includes('CONCEPTION-REALISATION') || upperObjet.includes('CONCEPTION REALISATION')) {
     return StadeOperation.CONCEPTION_REALISATION;
@@ -292,6 +333,7 @@ export function normalizeBoampRecord(record: JsonRecord): NormalizedBoampNotice 
     objet,
     cpv,
     descripteurLibelles,
+    justifications: extractJustifications(initial),
     nomAcheteur,
     siretAcheteur,
     codeDepartement,
