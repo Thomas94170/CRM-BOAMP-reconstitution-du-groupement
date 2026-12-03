@@ -131,4 +131,61 @@ describe('BOAMP Backfill (-24m) & Secondary Upstream Query (Ticket 04b)', () => 
     expect(fetchRangeSpy).toHaveBeenCalledTimes(2);
     expect(result.fetched).toBe(2);
   });
+
+  it('returns false gracefully when Prisma throws P2002 unique constraint on idweb', async () => {
+    const p2002Error = Object.assign(new Error('Unique constraint failed on the fields: (`idweb`)'), {
+      code: 'P2002',
+    });
+
+    const mockPrisma = {
+      avisMarche: {
+        findUnique: jest.fn(async () => null),
+        findFirst: jest.fn(async () => null),
+      },
+      operationBTP: {
+        create: jest.fn(async () => {
+          throw p2002Error;
+        }),
+      },
+    } as unknown as PrismaService;
+
+    const service = new IngestionService(mockPrisma, {} as BoampClient);
+    const created = await service.ingestNormalizedNotice(
+      {
+        idweb: '26-DUP-IDWEB',
+        numeroConsultation: null,
+        nature: 'ATTRIBUTION',
+        objet: 'Travaux voirie',
+        cpv: ['45233140-2'],
+        descripteurLibelles: [],
+        nomAcheteur: 'Commune X',
+        siretAcheteur: null,
+        codeDepartement: '21',
+        lieuExecution: 'Dijon',
+        datePublication: new Date('2026-12-01'),
+        montant: null,
+        stade: 'TRAVAUX_ATTRIBUES' as never,
+        famille: 'FNS',
+        familleLibelle: null,
+        typeProcedure: null,
+        procedureLibelle: null,
+        dateLimiteReponse: null,
+        dateFinDiffusion: null,
+        dureeMois: null,
+        dateDebutPrestation: null,
+        urlAvis: null,
+        urlProfilAcheteur: null,
+        contactNom: null,
+        contactFonction: null,
+        contactEmail: null,
+        contactTelephone: null,
+        caracteristiques: null,
+        annonceLie: null,
+        donneesRaw: {},
+      },
+      true,
+    );
+
+    expect(created).toBe(false);
+  });
 });
