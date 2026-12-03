@@ -1,5 +1,5 @@
 describe('Landing Page publique /landing (lecture seule)', () => {
-  it('renders publicly without login redirect and shows both sections', () => {
+  it('renders publicly without login redirect and displays all requested sections', () => {
     cy.clearCookies();
     cy.visit('/landing');
 
@@ -8,6 +8,16 @@ describe('Landing Page publique /landing (lecture seule)', () => {
     cy.contains('Grands chantiers (> 5 M€)').should('be.visible');
     cy.contains('PME & artisans (< 90 k€)').should('be.visible');
     cy.contains('GOAMP prépare.').should('exist');
+
+    // Sections 4, 5, 7, 9, 11, 12, 13
+    cy.contains('Vecteur Plus : brut et coûteux').should('exist');
+    cy.contains('Obat : devis & petits leads').should('exist');
+    cy.contains('TRAVAUX_ATTRIBUES').should('exist');
+    cy.contains('Opérationnel en 4 étapes simples.').should('exist');
+    cy.contains('6 900+').should('exist');
+    cy.contains('Questions fréquentes.').should('exist');
+    cy.contains('Transformez les données publiques en chantiers signés.').should('exist');
+    cy.contains('Mentions légales').should('exist');
 
     cy.get('input[placeholder="Votre email professionnel..."]').type('test@entreprise-btp.fr');
     cy.contains('button', 'Accéder gratuitement').click();
