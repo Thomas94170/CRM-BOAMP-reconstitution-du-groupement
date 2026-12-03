@@ -158,6 +158,7 @@ describe('BOAMP Backfill (-24m) & Secondary Upstream Query (Ticket 04b)', () => 
         objet: 'Travaux voirie',
         cpv: ['45233140-2'],
         descripteurLibelles: [],
+        justifications: [],
         nomAcheteur: 'Commune X',
         siretAcheteur: null,
         codeDepartement: '21',
