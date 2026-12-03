@@ -4,6 +4,7 @@ export enum UserRole {
 }
 
 export enum StadeOperation {
+  CONSULTATION_OUVERTE = 'CONSULTATION_OUVERTE',
   CONCOURS = 'CONCOURS',
   MOE_ATTRIBUE = 'MOE_ATTRIBUE',
   MOEX_ATTRIBUE = 'MOEX_ATTRIBUE',
@@ -48,6 +49,7 @@ export interface OperationBtpSummary {
   contactEmail: string | null;
   contactTelephone: string | null;
   descripteurLibelles: string[];
+  justifications: string[];
   avisCount: number;
   lotsCount: number;
   cpvCodes: string[];
@@ -131,6 +133,7 @@ export interface OperationBtpDetail {
   contactEmail: string | null;
   contactTelephone: string | null;
   descripteurLibelles: string[];
+  justifications: string[];
   caracteristiques: string | null;
   createdAt: Date;
   updatedAt: Date;

@@ -7,6 +7,7 @@ import { estimateOperationPotential, formatMontantEur, OperationBtpSummary, Stad
 import { apiFetch } from '@/lib/api-client';
 
 const STADE_BADGE: Record<StadeOperation, { label: string; classes: string }> = {
+  [StadeOperation.CONSULTATION_OUVERTE]: { label: 'CONSULTATION_OUVERTE', classes: 'bg-amber-50 text-amber-700 border-amber-200' },
   [StadeOperation.CONCOURS]: { label: 'CONCOURS', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   [StadeOperation.MOE_ATTRIBUE]: { label: 'MOE_ATTRIBUE', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   [StadeOperation.MOEX_ATTRIBUE]: { label: 'MOEX_ATTRIBUE', classes: 'bg-indigo-50 text-indigo-700 border-indigo-200' },

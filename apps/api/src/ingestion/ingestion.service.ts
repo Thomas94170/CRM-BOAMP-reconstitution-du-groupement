@@ -186,6 +186,11 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
     return { ...boampResult, decpMatchedLots };
   }
 
+  async syncOpenMapa(limit = 50): Promise<{ fetched: number; created: number; skipped: number }> {
+    const rawRecords = await this.boampClient.fetchOpenMapaNotices(limit, 0);
+    return this.ingestRawRecords(rawRecords, true);
+  }
+
   async ingestRawRecords(
     rawRecords: Array<Record<string, unknown>>,
     skipSecondaryLookup = false,
@@ -359,6 +364,7 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
           contactEmail: notice.contactEmail,
           contactTelephone: notice.contactTelephone,
           descripteurLibelles: notice.descripteurLibelles,
+          justifications: notice.justifications,
           caracteristiques: notice.caracteristiques,
           avis: {
             create: avisCreateData,

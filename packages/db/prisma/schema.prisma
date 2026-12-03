@@ -51,6 +51,7 @@ model RefreshToken {
 // --- Données publiques partagées (BOAMP / DECP) ---
 
 enum StadeOperation {
+  CONSULTATION_OUVERTE
   CONCOURS
   MOE_ATTRIBUE
   MOEX_ATTRIBUE
@@ -84,6 +85,7 @@ model OperationBTP {
   contactEmail        String?        @map("contact_email")
   contactTelephone    String?        @map("contact_telephone")
   descripteurLibelles String[]       @default([]) @map("descripteur_libelles")
+  justifications      String[]       @default([])
   caracteristiques    String?
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @updatedAt @map("updated_at")

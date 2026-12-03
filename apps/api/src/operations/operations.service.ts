@@ -17,6 +17,26 @@ export interface ListOperationsQuery {
   includeUnknownAmount?: boolean;
 }
 
+export interface ListOpenMapaQuery {
+  page?: number;
+  pageSize?: number;
+  metier?: string;
+  codeDepartement?: string;
+  search?: string;
+  includeExpired?: boolean;
+}
+
+const METIER_KEYWORDS: Record<string, string[]> = {
+  PLOMBERIE_CVC: ['plomberie', 'sanitaire', 'chauffage', 'cvc', 'ventilation', 'climatisation', 'thermique'],
+  ELECTRICITE: ['électricité', 'electricite', 'électrique', 'electrique', 'courant fort', 'courant faible', 'éclairage'],
+  CARRELAGE_SOLS: ['carrelage', 'faïence', 'faience', 'revêtement de sol', 'revetement de sol', 'sols souples', 'parquet'],
+  PEINTURE: ['peinture', 'ravalement', 'revêtement mural', 'revetement mural'],
+  MENUISERIE: ['menuiserie', 'serrurerie', 'métallerie', 'metallerie', 'fenêtre', 'porte', 'vitrerie'],
+  MACONNERIE: ['maçonnerie', 'maconnerie', 'gros œuvre', 'gros oeuvre', 'béton', 'beton', 'démolition'],
+  COUVERTURE: ['couverture', 'étanchéité', 'etancheite', 'zinguerie', 'toiture', 'charpente'],
+  VRD_TP: ['vrd', 'voirie', 'terrassement', 'canalisation', 'assainissement', 'réseau', 'enrobé'],
+};
+
 @Injectable()
 export class OperationsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
@@ -37,6 +57,8 @@ export class OperationsService {
     }
     if (query.stade) {
       where.stade = query.stade;
+    } else {
+      where.stade = { not: StadeOperation.CONSULTATION_OUVERTE };
     }
     if (query.famille?.trim()) {
       where.famille = query.famille.trim().toUpperCase();
@@ -121,9 +143,107 @@ export class OperationsService {
       contactEmail: op.contactEmail,
       contactTelephone: op.contactTelephone,
       descripteurLibelles: op.descripteurLibelles,
-      avisCount: op.avis.length,
+      justifications: op.justifications ?? [],
+      avisCount: op.avis?.length ?? 0,
       lotsCount: op._count?.lots ?? 0,
-      cpvCodes: Array.from(new Set(op.avis.flatMap((a) => a.cpv))),
+      cpvCodes: Array.from(new Set((op.avis ?? []).flatMap((a) => a.cpv))),
+      createdAt: op.createdAt.toISOString(),
+    }));
+
+    return { items, total, page, pageSize };
+  }
+
+  async listOpenMapa(query: ListOpenMapaQuery): Promise<{
+    items: OperationBtpSummary[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
+    const page = Math.max(query.page ?? 1, 1);
+    const pageSize = Math.min(Math.max(query.pageSize ?? 25, 1), 100);
+
+    const where: Prisma.OperationBTPWhereInput = {
+      famille: 'MAPA',
+      stade: StadeOperation.CONSULTATION_OUVERTE,
+    };
+
+    if (!query.includeExpired) {
+      where.dateLimiteReponse = { gte: new Date() };
+    }
+    if (query.codeDepartement?.trim()) {
+      where.codeDepartement = query.codeDepartement.trim();
+    }
+
+    const andFilters: Prisma.OperationBTPWhereInput[] = [];
+    if (query.search?.trim()) {
+      const term = query.search.trim();
+      andFilters.push({
+        OR: [
+          { objet: { contains: term, mode: 'insensitive' } },
+          { nomAcheteur: { contains: term, mode: 'insensitive' } },
+          { lieuExecution: { contains: term, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    const metierKey = query.metier?.trim().toUpperCase();
+    const keywords = metierKey ? METIER_KEYWORDS[metierKey] : undefined;
+    if (keywords && keywords.length > 0) {
+      const metierOr: Prisma.OperationBTPWhereInput[] = keywords.flatMap((kw) => [
+        { objet: { contains: kw, mode: 'insensitive' } },
+        { caracteristiques: { contains: kw, mode: 'insensitive' } },
+        { descripteurLibelles: { has: kw } },
+      ]);
+      if (andFilters.length === 0) {
+        where.OR = metierOr;
+      } else {
+        andFilters.push({ OR: metierOr });
+      }
+    }
+
+    if (andFilters.length > 0) {
+      where.AND = andFilters;
+    }
+
+    const [total, rows] = await Promise.all([
+      this.prisma.operationBTP.count({ where }),
+      this.prisma.operationBTP.findMany({
+        where,
+        orderBy: [{ dateLimiteReponse: 'asc' }, { createdAt: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: {
+          avis: { select: { cpv: true } },
+          _count: { select: { lots: true } },
+        },
+      }),
+    ]);
+
+    const items: OperationBtpSummary[] = rows.map((op) => ({
+      id: op.id,
+      objet: op.objet,
+      nomAcheteur: op.nomAcheteur,
+      siretAcheteur: op.siretAcheteur,
+      codeDepartement: op.codeDepartement,
+      lieuExecution: op.lieuExecution,
+      stade: op.stade as OperationBtpSummary['stade'],
+      montantTotal: op.montantTotal,
+      eligible5m: op.eligible5m,
+      dateNotification: op.dateNotification ? op.dateNotification.toISOString() : null,
+      famille: op.famille,
+      familleLibelle: op.familleLibelle,
+      procedureLibelle: op.procedureLibelle,
+      dateLimiteReponse: op.dateLimiteReponse ? op.dateLimiteReponse.toISOString() : null,
+      urlAvis: op.urlAvis,
+      urlProfilAcheteur: op.urlProfilAcheteur,
+      contactNom: op.contactNom,
+      contactEmail: op.contactEmail,
+      contactTelephone: op.contactTelephone,
+      descripteurLibelles: op.descripteurLibelles,
+      justifications: op.justifications ?? [],
+      avisCount: op.avis?.length ?? 0,
+      lotsCount: op._count?.lots ?? 0,
+      cpvCodes: Array.from(new Set((op.avis ?? []).flatMap((a) => a.cpv))),
       createdAt: op.createdAt.toISOString(),
     }));
 

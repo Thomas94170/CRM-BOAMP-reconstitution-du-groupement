@@ -17,6 +17,13 @@ export class IngestionController {
     return this.ingestionService.syncRecentBoamp(limit);
   }
 
+  @Post('boamp/sync-open')
+  @HttpCode(HttpStatus.OK)
+  async syncOpenMapa(@Query('limit') limitRaw?: string) {
+    const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+    return this.ingestionService.syncOpenMapa(limit);
+  }
+
   @Post('boamp/backfill')
   @HttpCode(HttpStatus.OK)
   async backfillBoamp(@Query('months') monthsRaw?: string, @Query('pages') pagesRaw?: string) {

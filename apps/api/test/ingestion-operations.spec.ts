@@ -238,7 +238,10 @@ describe('BOAMP Normalizer & Idempotent Ingestion (Ticket 01)', () => {
     await service.list({ famille: ' fns ', only5m: false });
 
     expect(mockPrisma.operationBTP.count).toHaveBeenCalledWith({
-      where: { famille: 'FNS' },
+      where: {
+        famille: 'FNS',
+        stade: { not: StadeOperation.CONSULTATION_OUVERTE },
+      },
     });
   });
 });

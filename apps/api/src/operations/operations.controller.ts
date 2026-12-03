@@ -45,6 +45,25 @@ export class OperationsController {
     });
   }
 
+  @Get('open-mapa')
+  listOpenMapa(
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Query('metier') metier?: string,
+    @Query('codeDepartement') codeDepartement?: string,
+    @Query('search') search?: string,
+    @Query('includeExpired') includeExpired?: string,
+  ) {
+    return this.operationsService.listOpenMapa({
+      page: page ? Number(page) : 1,
+      pageSize: pageSize ? Number(pageSize) : 25,
+      metier,
+      codeDepartement,
+      search,
+      includeExpired: includeExpired === 'true',
+    });
+  }
+
   @Get(':id')
   findOne(@Param('id') id: string): Promise<OperationBtpDetail> {
     return this.operationsService.findOne(id);
