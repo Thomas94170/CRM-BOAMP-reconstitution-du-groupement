@@ -2,8 +2,15 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { Check, CheckSquare, Copy, ExternalLink, Mail, Phone, RefreshCw, Search } from 'lucide-react';
-import { OperationBtpSummary } from '@crm/shared';
+import { OperationBtpSummary, StatutCandidature } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
+
+const CANDIDATURE_BADGE: Record<StatutCandidature, { label: string; classes: string }> = {
+  [StatutCandidature.A_ETUDIER]: { label: 'À étudier', classes: 'bg-slate-100 text-slate-700 border-slate-300' },
+  [StatutCandidature.EN_CHIFFRAGE]: { label: 'En chiffrage', classes: 'bg-amber-50 text-amber-700 border-amber-200' },
+  [StatutCandidature.DEPOSEE]: { label: 'Offre déposée', classes: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  [StatutCandidature.ABANDONNEE]: { label: 'Abandonnée', classes: 'bg-red-50 text-red-700 border-red-200' },
+};
 
 const METIER_OPTIONS = [
   { key: '', label: 'Tous les métiers' },
@@ -35,7 +42,11 @@ export default function AppelsOffresMapaPage() {
   const [codeDepartement, setCodeDepartement] = useState('');
   const [search, setSearch] = useState('');
   const [includeExpired, setIncludeExpired] = useState(false);
+  const [onlyMyCandidatures, setOnlyMyCandidatures] = useState(false);
   const [selected, setSelected] = useState<OperationBtpSummary | null>(null);
+  const [candStatut, setCandStatut] = useState<StatutCandidature>(StatutCandidature.A_ETUDIER);
+  const [candNote, setCandNote] = useState('');
+  const [savingCand, setSavingCand] = useState(false);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -52,6 +63,7 @@ export default function AppelsOffresMapaPage() {
       if (codeDepartement.trim()) params.set('codeDepartement', codeDepartement.trim());
       if (search.trim()) params.set('search', search.trim());
       if (includeExpired) params.set('includeExpired', 'true');
+      if (onlyMyCandidatures) params.set('onlyMyCandidatures', 'true');
 
       const data = await apiFetch<{ items: OperationBtpSummary[]; total: number; page: number; pageSize: number }>(
         `/operations/open-mapa?${params.toString()}`,
@@ -64,7 +76,36 @@ export default function AppelsOffresMapaPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, metier, codeDepartement, search, includeExpired]);
+  }, [page, metier, codeDepartement, search, includeExpired, onlyMyCandidatures]);
+
+  useEffect(() => {
+    setCandStatut(selected?.candidature?.statut ?? StatutCandidature.A_ETUDIER);
+    setCandNote(selected?.candidature?.note ?? '');
+  }, [selected]);
+
+  async function handleSaveCandidature() {
+    if (!selected) return;
+    setSavingCand(true);
+    setError(null);
+    try {
+      const saved = await apiFetch<{
+        id: string;
+        operationId: string;
+        statut: StatutCandidature;
+        note: string | null;
+        updatedAt: string;
+      }>(`/operations/${selected.id}/candidature`, {
+        method: 'PUT',
+        body: JSON.stringify({ statut: candStatut, note: candNote }),
+      });
+      setItems((prev) => prev.map((op) => (op.id === selected.id ? { ...op, candidature: saved } : op)));
+      setSelected((prev) => (prev ? { ...prev, candidature: saved } : prev));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde de la candidature');
+    } finally {
+      setSavingCand(false);
+    }
+  }
 
   useEffect(() => {
     loadConsultations();
@@ -154,17 +195,30 @@ export default function AppelsOffresMapaPage() {
           />
         </div>
 
-        <label className="flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600">
-          <input
-            type="checkbox"
-            checked={includeExpired}
-            onChange={(e) => {
-              setPage(1);
-              setIncludeExpired(e.target.checked);
-            }}
-          />
-          Inclure consultations expirées
-        </label>
+        <div className="space-y-2 border-t border-slate-100 pt-3">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={onlyMyCandidatures}
+              onChange={(e) => {
+                setPage(1);
+                setOnlyMyCandidatures(e.target.checked);
+              }}
+            />
+            Mes candidatures suivies
+          </label>
+          <label className="flex items-center gap-2 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={includeExpired}
+              onChange={(e) => {
+                setPage(1);
+                setIncludeExpired(e.target.checked);
+              }}
+            />
+            Inclure consultations expirées
+          </label>
+        </div>
 
         <button
           onClick={handleSyncOpenMapa}
@@ -211,6 +265,13 @@ export default function AppelsOffresMapaPage() {
                       {countdown && (
                         <span className={`font-mono-tabular rounded-full border px-2 py-0.5 text-[10px] font-bold ${countdown.classes}`}>
                           {countdown.label}
+                        </span>
+                      )}
+                      {op.candidature && (
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${CANDIDATURE_BADGE[op.candidature.statut].classes}`}
+                        >
+                          {CANDIDATURE_BADGE[op.candidature.statut].label}
                         </span>
                       )}
                     </div>
@@ -356,6 +417,38 @@ export default function AppelsOffresMapaPage() {
                 ))}
               </div>
             )}
+
+            <div className="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                Suivi de candidature
+              </div>
+              <select
+                value={candStatut}
+                onChange={(e) => setCandStatut(e.target.value as StatutCandidature)}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
+              >
+                {Object.values(StatutCandidature).map((s) => (
+                  <option key={s} value={s}>
+                    {CANDIDATURE_BADGE[s].label}
+                  </option>
+                ))}
+              </select>
+              <textarea
+                value={candNote}
+                onChange={(e) => setCandNote(e.target.value)}
+                rows={2}
+                placeholder="Note interne (montant estimé, contact, relance...)"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-blue-600"
+              />
+              <button
+                type="button"
+                onClick={handleSaveCandidature}
+                disabled={savingCand}
+                className="w-full rounded-md border border-slate-300 bg-white py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+              >
+                {savingCand ? 'Enregistrement...' : 'Enregistrer le suivi'}
+              </button>
+            </div>
           </div>
         ) : (
           <div className="text-xs text-slate-400">Sélectionnez une consultation pour préparer votre candidature.</div>

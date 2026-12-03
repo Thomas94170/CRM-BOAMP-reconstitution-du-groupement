@@ -20,6 +20,21 @@ export enum RoleIntervenant {
   ACHETEUR = 'ACHETEUR',
 }
 
+export enum StatutCandidature {
+  A_ETUDIER = 'A_ETUDIER',
+  EN_CHIFFRAGE = 'EN_CHIFFRAGE',
+  DEPOSEE = 'DEPOSEE',
+  ABANDONNEE = 'ABANDONNEE',
+}
+
+export interface CandidatureDetail {
+  id: string;
+  operationId: string;
+  statut: StatutCandidature;
+  note: string | null;
+  updatedAt: string;
+}
+
 export interface UserSession {
   id: string;
   email: string;
@@ -50,6 +65,7 @@ export interface OperationBtpSummary {
   contactTelephone: string | null;
   descripteurLibelles: string[];
   justifications: string[];
+  candidature?: CandidatureDetail | null;
   avisCount: number;
   lotsCount: number;
   cpvCodes: string[];

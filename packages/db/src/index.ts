@@ -6,6 +6,7 @@ export {
   RoleIntervenant,
   StatutVerification,
   StatutRapprochement,
+  StatutCandidature,
 } from '@prisma/client';
 export type {
   User,
@@ -20,4 +21,5 @@ export type {
   Watchlist,
   AlertNotification,
   RapprochementCandidat,
+  Candidature,
 } from '@prisma/client';

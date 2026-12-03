@@ -1,8 +1,9 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { StadeOperation } from '@crm/db';
-import { OperationBtpDetail } from '@crm/shared';
+import { CandidatureDetail, OperationBtpDetail } from '@crm/shared';
 import { AgenceResolverService } from '../sirene/agence-resolver.service';
 import { AssignAgenceDto } from './dto/assign-agence.dto';
+import { UpsertCandidatureDto } from './dto/upsert-candidature.dto';
 import { OperationsService } from './operations.service';
 
 @Controller('operations')
@@ -53,6 +54,7 @@ export class OperationsController {
     @Query('codeDepartement') codeDepartement?: string,
     @Query('search') search?: string,
     @Query('includeExpired') includeExpired?: string,
+    @Query('onlyMyCandidatures') onlyMyCandidatures?: string,
   ) {
     return this.operationsService.listOpenMapa({
       page: page ? Number(page) : 1,
@@ -61,7 +63,16 @@ export class OperationsController {
       codeDepartement,
       search,
       includeExpired: includeExpired === 'true',
+      onlyMyCandidatures: onlyMyCandidatures === 'true',
     });
+  }
+
+  @Put(':id/candidature')
+  upsertCandidature(
+    @Param('id') id: string,
+    @Body() dto: UpsertCandidatureDto,
+  ): Promise<CandidatureDetail> {
+    return this.operationsService.upsertCandidature(id, dto);
   }
 
   @Get(':id')

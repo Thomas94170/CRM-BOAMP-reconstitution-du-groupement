@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, StadeOperation } from '@crm/db';
-import { OperationBtpDetail, OperationBtpSummary } from '@crm/shared';
+import { Prisma, StadeOperation, StatutCandidature } from '@crm/db';
+import { CandidatureDetail, OperationBtpDetail, OperationBtpSummary } from '@crm/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 export interface ListOperationsQuery {
@@ -24,6 +24,7 @@ export interface ListOpenMapaQuery {
   codeDepartement?: string;
   search?: string;
   includeExpired?: boolean;
+  onlyMyCandidatures?: boolean;
 }
 
 const METIER_KEYWORDS: Record<string, string[]> = {
@@ -167,7 +168,9 @@ export class OperationsService {
       stade: StadeOperation.CONSULTATION_OUVERTE,
     };
 
-    if (!query.includeExpired) {
+    if (query.onlyMyCandidatures) {
+      where.candidature = { isNot: null };
+    } else if (!query.includeExpired) {
       where.dateLimiteReponse = { gte: new Date() };
     }
     if (query.codeDepartement?.trim()) {
@@ -214,6 +217,7 @@ export class OperationsService {
         take: pageSize,
         include: {
           avis: { select: { cpv: true } },
+          candidature: true,
           _count: { select: { lots: true } },
         },
       }),
@@ -241,6 +245,15 @@ export class OperationsService {
       contactTelephone: op.contactTelephone,
       descripteurLibelles: op.descripteurLibelles,
       justifications: op.justifications ?? [],
+      candidature: op.candidature
+        ? {
+            id: op.candidature.id,
+            operationId: op.candidature.operationId,
+            statut: op.candidature.statut as CandidatureDetail['statut'],
+            note: op.candidature.note,
+            updatedAt: op.candidature.updatedAt.toISOString(),
+          }
+        : null,
       avisCount: op.avis?.length ?? 0,
       lotsCount: op._count?.lots ?? 0,
       cpvCodes: Array.from(new Set((op.avis ?? []).flatMap((a) => a.cpv))),
@@ -248,6 +261,40 @@ export class OperationsService {
     }));
 
     return { items, total, page, pageSize };
+  }
+
+  async upsertCandidature(
+    operationId: string,
+    input: { statut: StatutCandidature; note?: string },
+  ): Promise<CandidatureDetail> {
+    const exists = await this.prisma.operationBTP.findUnique({
+      where: { id: operationId },
+      select: { id: true },
+    });
+    if (!exists) {
+      throw new NotFoundException(`OperationBTP ${operationId} introuvable`);
+    }
+
+    const saved = await this.prisma.candidature.upsert({
+      where: { operationId },
+      create: {
+        operationId,
+        statut: input.statut,
+        note: input.note?.trim() || null,
+      },
+      update: {
+        statut: input.statut,
+        ...(input.note !== undefined ? { note: input.note.trim() || null } : {}),
+      },
+    });
+
+    return {
+      id: saved.id,
+      operationId: saved.operationId,
+      statut: saved.statut as CandidatureDetail['statut'],
+      note: saved.note,
+      updatedAt: saved.updatedAt.toISOString(),
+    };
   }
 
   async findOne(id: string): Promise<OperationBtpDetail> {
