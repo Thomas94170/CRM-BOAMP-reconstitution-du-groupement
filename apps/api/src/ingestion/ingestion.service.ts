@@ -319,61 +319,69 @@ export class IngestionService implements OnModuleInit, OnModuleDestroy {
 
     let targetOperationId: string;
     let createdAvisId: string | undefined;
-    if (relatedOperationId) {
-      const createdAvis = await this.prisma.avisMarche.create({
-        data: {
-          ...avisCreateData,
-          operationId: relatedOperationId,
-        },
-      });
-      await this.prisma.operationBTP.update({
-        where: { id: relatedOperationId },
-        data: {
-          stade: notice.stade,
-          ...(notice.montant !== null ? { montantTotal: notice.montant, eligible5m } : {}),
-          ...(notice.lieuExecution ? { lieuExecution: notice.lieuExecution } : {}),
-          ...(notice.urlAvis ? { urlAvis: notice.urlAvis } : {}),
-        },
-      });
-      targetOperationId = relatedOperationId;
-      createdAvisId = createdAvis.id;
-    } else {
-      const createdOp = await this.prisma.operationBTP.create({
-        data: {
-          objet: notice.objet,
-          nomAcheteur: notice.nomAcheteur,
-          siretAcheteur: notice.siretAcheteur,
-          codeDepartement: notice.codeDepartement,
-          lieuExecution: notice.lieuExecution,
-          stade: notice.stade,
-          montantTotal: notice.montant,
-          eligible5m,
-          dateNotification: notice.datePublication,
-          famille: notice.famille,
-          familleLibelle: notice.familleLibelle,
-          typeProcedure: notice.typeProcedure,
-          procedureLibelle: notice.procedureLibelle,
-          dateLimiteReponse: notice.dateLimiteReponse,
-          dateFinDiffusion: notice.dateFinDiffusion,
-          dureeMois: notice.dureeMois,
-          dateDebutPrestation: notice.dateDebutPrestation,
-          urlAvis: notice.urlAvis,
-          urlProfilAcheteur: notice.urlProfilAcheteur,
-          contactNom: notice.contactNom,
-          contactFonction: notice.contactFonction,
-          contactEmail: notice.contactEmail,
-          contactTelephone: notice.contactTelephone,
-          descripteurLibelles: notice.descripteurLibelles,
-          justifications: notice.justifications,
-          caracteristiques: notice.caracteristiques,
-          avis: {
-            create: avisCreateData,
+    try {
+      if (relatedOperationId) {
+        const createdAvis = await this.prisma.avisMarche.create({
+          data: {
+            ...avisCreateData,
+            operationId: relatedOperationId,
           },
-        },
-        include: { avis: { select: { id: true } } },
-      });
-      targetOperationId = createdOp.id;
-      createdAvisId = createdOp.avis?.[0]?.id;
+        });
+        await this.prisma.operationBTP.update({
+          where: { id: relatedOperationId },
+          data: {
+            stade: notice.stade,
+            ...(notice.montant !== null ? { montantTotal: notice.montant, eligible5m } : {}),
+            ...(notice.lieuExecution ? { lieuExecution: notice.lieuExecution } : {}),
+            ...(notice.urlAvis ? { urlAvis: notice.urlAvis } : {}),
+          },
+        });
+        targetOperationId = relatedOperationId;
+        createdAvisId = createdAvis.id;
+      } else {
+        const createdOp = await this.prisma.operationBTP.create({
+          data: {
+            objet: notice.objet,
+            nomAcheteur: notice.nomAcheteur,
+            siretAcheteur: notice.siretAcheteur,
+            codeDepartement: notice.codeDepartement,
+            lieuExecution: notice.lieuExecution,
+            stade: notice.stade,
+            montantTotal: notice.montant,
+            eligible5m,
+            dateNotification: notice.datePublication,
+            famille: notice.famille,
+            familleLibelle: notice.familleLibelle,
+            typeProcedure: notice.typeProcedure,
+            procedureLibelle: notice.procedureLibelle,
+            dateLimiteReponse: notice.dateLimiteReponse,
+            dateFinDiffusion: notice.dateFinDiffusion,
+            dureeMois: notice.dureeMois,
+            dateDebutPrestation: notice.dateDebutPrestation,
+            urlAvis: notice.urlAvis,
+            urlProfilAcheteur: notice.urlProfilAcheteur,
+            contactNom: notice.contactNom,
+            contactFonction: notice.contactFonction,
+            contactEmail: notice.contactEmail,
+            contactTelephone: notice.contactTelephone,
+            descripteurLibelles: notice.descripteurLibelles,
+            justifications: notice.justifications,
+            caracteristiques: notice.caracteristiques,
+            avis: {
+              create: avisCreateData,
+            },
+          },
+          include: { avis: { select: { id: true } } },
+        });
+        targetOperationId = createdOp.id;
+        createdAvisId = createdOp.avis?.[0]?.id;
+      }
+    } catch (err) {
+      if (typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'P2002') {
+        this.logger.debug(`Duplicate idweb skipped cleanly: ${notice.idweb}`);
+        return false;
+      }
+      throw err;
     }
 
     if (vector && createdAvisId && this.embeddingsService) {
