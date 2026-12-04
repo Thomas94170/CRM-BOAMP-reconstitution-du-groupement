@@ -18,7 +18,7 @@ import {
 import { buildLinkedInBooleanQuery, formatMontantEur, OperationBtpDetail } from '@crm/shared';
 import { apiFetch } from '@/lib/api-client';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api';
 
 type TabKey = 'equipe' | 'lots' | 'timeline';
 

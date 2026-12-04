@@ -115,7 +115,7 @@ export default function AppelsOffresMapaPage() {
     setSyncing(true);
     setError(null);
     try {
-      await apiFetch('/ingestion/boamp/sync-open?limit=25', { method: 'POST' });
+      await apiFetch('/ingestion/boamp/sync-open', { method: 'POST' });
       setPage(1);
       await loadConsultations();
     } catch (err) {

@@ -22,7 +22,7 @@ export class IngestionController {
   @Post('boamp/sync-open')
   @HttpCode(HttpStatus.OK)
   async syncOpenMapa(@Query('limit') limitRaw?: string) {
-    const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+    const limit = Math.min(Math.max(Number(limitRaw) || 100, 1), 100);
     return this.ingestionService.syncOpenMapa(limit);
   }
 
