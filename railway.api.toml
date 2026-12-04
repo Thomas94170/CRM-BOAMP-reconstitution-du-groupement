@@ -1,0 +1,7 @@
+[build]
+buildCommand = "pnpm install --frozen-lockfile && pnpm --filter @crm/db generate && pnpm --filter @crm/db build && pnpm --filter @crm/shared build && pnpm --filter @crm/api build"
+
+[deploy]
+startCommand = "pnpm --filter @crm/db migrate:deploy && pnpm --filter @crm/api start"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
