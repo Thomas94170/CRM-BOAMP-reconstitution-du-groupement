@@ -51,6 +51,7 @@ model RefreshToken {
 // --- Données publiques partagées (BOAMP / DECP) ---
 
 enum StadeOperation {
+  CONSULTATION_OUVERTE
   CONCOURS
   MOE_ATTRIBUE
   MOEX_ATTRIBUE
@@ -59,20 +60,44 @@ enum StadeOperation {
 }
 
 model OperationBTP {
-  id               String         @id @default(cuid())
-  objet            String
-  nomAcheteur      String         @map("nom_acheteur")
-  siretAcheteur    String?        @map("siret_acheteur")
-  codeDepartement  String?        @map("code_departement")
-  lieuExecution    String?        @map("lieu_execution")
-  stade            StadeOperation @default(MOE_ATTRIBUE)
-  montantTotal     Float?         @map("montant_total")
-  eligible5m       Boolean        @default(false) @map("eligible_5m")
-  dateNotification DateTime?      @map("date_notification")
-  createdAt        DateTime       @default(now()) @map("created_at")
-  updatedAt        DateTime       @updatedAt @map("updated_at")
+  id                  String         @id @default(cuid())
+  objet               String
+  nomAcheteur         String         @map("nom_acheteur")
+  siretAcheteur       String?        @map("siret_acheteur")
+  codeDepartement     String?        @map("code_departement")
+  lieuExecution       String?        @map("lieu_execution")
+  stade               StadeOperation @default(MOE_ATTRIBUE)
+  montantTotal        Float?         @map("montant_total")
+  eligible5m          Boolean        @default(false) @map("eligible_5m")
+  dateNotification    DateTime?      @map("date_notification")
+  famille             String?
+  familleLibelle      String?        @map("famille_libelle")
+  typeProcedure       String?        @map("type_procedure")
+  procedureLibelle    String?        @map("procedure_libelle")
+  dateLimiteReponse   DateTime?      @map("date_limite_reponse")
+  dateFinDiffusion    DateTime?      @map("date_fin_diffusion")
+  dureeMois           Int?           @map("duree_mois")
+  dateDebutPrestation DateTime?      @map("date_debut_prestation")
+  urlAvis             String?        @map("url_avis")
+  urlProfilAcheteur   String?        @map("url_profil_acheteur")
+  contactNom          String?        @map("contact_nom")
+  contactFonction     String?        @map("contact_fonction")
+  contactEmail        String?        @map("contact_email")
+  contactTelephone    String?        @map("contact_telephone")
+  descripteurLibelles String[]       @default([]) @map("descripteur_libelles")
+  justifications      String[]       @default([])
+  caracteristiques    String?
+  createdAt           DateTime       @default(now()) @map("created_at")
+  updatedAt           DateTime       @updatedAt @map("updated_at")
 
-  avis AvisMarche[]
+  avis              AvisMarche[]
+  lots              Lot[]
+  intervenants      Intervenant[]
+  contacts          Contact[]
+  alertes           AlertNotification[]
+  candidatsSource   RapprochementCandidat[] @relation("CandidatSource")
+  candidatsTarget   RapprochementCandidat[] @relation("CandidatTarget")
+  candidature       Candidature?
 
   @@index([codeDepartement])
   @@index([stade])
@@ -82,27 +107,234 @@ model OperationBTP {
 }
 
 model AvisMarche {
-  id              String   @id @default(cuid())
-  idweb           String   @unique
-  operationId     String   @map("operation_id")
-  nature          String
-  objet           String
-  cpv             String[]
-  nomAcheteur     String   @map("nom_acheteur")
-  siretAcheteur   String?  @map("siret_acheteur")
-  codeDepartement String?  @map("code_departement")
-  lieuExecution   String?  @map("lieu_execution")
-  datePublication DateTime @map("date_publication")
-  montant         Float?
-  donneesRaw      Json     @map("donnees_raw")
-  embedding       Unsupported("vector(1536)")?
-  createdAt       DateTime @default(now()) @map("created_at")
+  id                 String   @id @default(cuid())
+  idweb              String   @unique
+  operationId        String   @map("operation_id")
+  numeroConsultation String?  @map("numero_consultation")
+  nature             String
+  objet              String
+  cpv                String[]
+  nomAcheteur        String   @map("nom_acheteur")
+  siretAcheteur      String?  @map("siret_acheteur")
+  codeDepartement    String?  @map("code_departement")
+  lieuExecution      String?  @map("lieu_execution")
+  datePublication    DateTime @map("date_publication")
+  montant            Float?
+  famille            String?
+  urlAvis            String?  @map("url_avis")
+  dateLimiteReponse  DateTime? @map("date_limite_reponse")
+  annonceLie         String?  @map("annonce_lie")
+  donneesRaw         Json     @map("donnees_raw")
+  embedding          Unsupported("vector(1536)")?
+  createdAt          DateTime @default(now()) @map("created_at")
 
   operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
 
   @@index([operationId])
+  @@index([numeroConsultation])
   @@index([nature])
   @@index([datePublication])
   @@index([siretAcheteur])
   @@map("avis_marches")
+}
+
+model Lot {
+  id              String   @id @default(cuid())
+  operationId     String   @map("operation_id")
+  decpUid         String   @unique @map("decp_uid")
+  numeroLot       String?  @map("numero_lot")
+  intitule        String
+  montant         Float?
+  titulaireNom    String?  @map("titulaire_nom")
+  titulaireSiret  String?  @map("titulaire_siret")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  intervenants Intervenant[]
+
+  @@index([operationId])
+  @@map("lots")
+}
+
+enum RoleIntervenant {
+  MANDATAIRE
+  COTRAITANT_ARCHI
+  BET
+  MOEX
+  ACHETEUR
+}
+
+enum StatutVerification {
+  VALIDE
+  A_VERIFIER
+}
+
+model Intervenant {
+  id                 String             @id @default(cuid())
+  operationId        String             @map("operation_id")
+  lotId              String?            @map("lot_id")
+  agenceLocaleId     String?            @map("agence_locale_id")
+  nomSociete         String             @map("nom_societe")
+  siret              String?
+  role               RoleIntervenant
+  confiance          Float              @default(1)
+  distanceKm         Float?             @map("distance_km")
+  isSiegeParDefaut   Boolean            @default(false) @map("is_siege_par_defaut")
+  statutVerification StatutVerification @default(VALIDE) @map("statut_verification")
+  verrouilleManuel   Boolean            @default(false) @map("verrouille_manuel")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  lot          Lot?          @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  agenceLocale AgenceLocale? @relation(fields: [agenceLocaleId], references: [id], onDelete: SetNull)
+
+  @@index([operationId])
+  @@index([role])
+  @@index([agenceLocaleId])
+  @@map("intervenants")
+}
+
+model Entreprise {
+  id         String   @id @default(cuid())
+  siren      String   @unique
+  nomComplet String   @map("nom_complet")
+  naf        String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  agences AgenceLocale[]
+
+  @@map("entreprises")
+}
+
+model AgenceLocale {
+  id                String   @id @default(cuid())
+  entrepriseId      String   @map("entreprise_id")
+  siret             String   @unique
+  nomCommercial     String?  @map("nom_commercial")
+  adresse           String?
+  codePostal        String?  @map("code_postal")
+  commune           String?
+  codeDepartement   String?  @map("code_departement")
+  latitude          Float?
+  longitude         Float?
+  etatAdministratif String   @default("A") @map("etat_administratif")
+  estSiege          Boolean  @default(false) @map("est_siege")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  entreprise   Entreprise    @relation(fields: [entrepriseId], references: [id], onDelete: Cascade)
+  intervenants Intervenant[]
+  contacts     Contact[]
+
+  @@index([entrepriseId])
+  @@index([codeDepartement])
+  @@map("agences_locales")
+}
+
+model Contact {
+  id             String   @id @default(cuid())
+  operationId    String   @map("operation_id")
+  agenceLocaleId String?  @map("agence_locale_id")
+  nomComplet     String   @map("nom_complet")
+  poste          String?
+  email          String?
+  telephone      String?
+  linkedinUrl    String?  @map("linkedin_url")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  operation    OperationBTP  @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  agenceLocale AgenceLocale? @relation(fields: [agenceLocaleId], references: [id], onDelete: SetNull)
+
+  @@index([operationId])
+  @@index([agenceLocaleId])
+  @@index([linkedinUrl])
+  @@index([email])
+  @@map("contacts")
+}
+
+enum StatutRapprochement {
+  EN_ATTENTE_VALIDATION
+  VALIDEE
+  REJETEE
+}
+
+model RapprochementCandidat {
+  id                String              @id @default(cuid())
+  sourceOperationId String              @map("source_operation_id")
+  targetOperationId String              @map("target_operation_id")
+  scoreHybride      Float               @map("score_hybride")
+  scoreTrgm         Float               @map("score_trgm")
+  scoreVector       Float?              @map("score_vector")
+  statut            StatutRapprochement @default(EN_ATTENTE_VALIDATION)
+  createdAt         DateTime            @default(now()) @map("created_at")
+  updatedAt         DateTime            @updatedAt @map("updated_at")
+
+  sourceOperation OperationBTP @relation("CandidatSource", fields: [sourceOperationId], references: [id], onDelete: Cascade)
+  targetOperation OperationBTP @relation("CandidatTarget", fields: [targetOperationId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceOperationId, targetOperationId])
+  @@index([statut])
+  @@map("rapprochements_candidats")
+}
+
+model Watchlist {
+  id                 String           @id @default(cuid())
+  nom                String
+  codeDepartements   String[]         @default([]) @map("code_departements")
+  cpvPrefixes        String[]         @default([]) @map("cpv_prefixes")
+  entreprisesSuivies String[]         @default([]) @map("entreprises_suivies")
+  montantMin         Float            @default(5000000) @map("montant_min")
+  stadesCibles       StadeOperation[] @default([]) @map("stades_cibles")
+  webhookUrl         String?          @map("webhook_url")
+  actif              Boolean          @default(true)
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  alertes AlertNotification[]
+
+  @@map("watchlists")
+}
+
+model AlertNotification {
+  id          String   @id @default(cuid())
+  watchlistId String   @map("watchlist_id")
+  operationId String   @map("operation_id")
+  titre       String
+  message     String
+  lu          Boolean  @default(false)
+  webhookSent Boolean  @default(false) @map("webhook_sent")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  watchlist Watchlist    @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@unique([watchlistId, operationId])
+  @@index([lu])
+  @@map("alert_notifications")
+}
+
+enum StatutCandidature {
+  A_ETUDIER
+  EN_CHIFFRAGE
+  DEPOSEE
+  ABANDONNEE
+}
+
+model Candidature {
+  id          String            @id @default(cuid())
+  operationId String            @unique @map("operation_id")
+  statut      StatutCandidature @default(A_ETUDIER)
+  note        String?
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+
+  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  @@index([statut])
+  @@map("candidatures")
 }

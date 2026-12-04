@@ -7,11 +7,20 @@ import { apiFetch } from '@/lib/api-client';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Radar Chantiers' },
+  { href: '/appels-offres', label: "Appels d'offres < 90 k€" },
   { href: '/validation', label: 'Validation' },
   { href: '/watchlists', label: 'Watchlists' },
 ];
 
-export function TopNav({ userEmail }: { userEmail?: string }) {
+export function TopNav({
+  userEmail,
+  validationCount,
+  unreadAlertsCount,
+}: {
+  userEmail?: string;
+  validationCount?: number;
+  unreadAlertsCount?: number;
+}) {
   const pathname = usePathname();
   const router = useRouter();
 
@@ -45,6 +54,16 @@ export function TopNav({ userEmail }: { userEmail?: string }) {
                 }`}
               >
                 {item.label}
+                {item.href === '/validation' && typeof validationCount === 'number' && validationCount > 0 && (
+                  <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    {validationCount}
+                  </span>
+                )}
+                {item.href === '/watchlists' && typeof unreadAlertsCount === 'number' && unreadAlertsCount > 0 && (
+                  <span className="ml-1.5 rounded-full bg-blue-100 px-1.5 py-0.5 text-[10px] font-bold text-blue-800">
+                    {unreadAlertsCount}
+                  </span>
+                )}
               </Link>
             );
           })}
