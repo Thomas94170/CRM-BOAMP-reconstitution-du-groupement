@@ -24,7 +24,7 @@ describe('Filtre Année & Mois sur le Radar (/)', () => {
       body: { items: [], unreadCount: 0 },
     });
 
-    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?\..*)?$/, {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?.*)?$/, {
       statusCode: 200,
       body: { items: [], total: 0, page: 1, pageSize: 5 },
     }).as('getOps');

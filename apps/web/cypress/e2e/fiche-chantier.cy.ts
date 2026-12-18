@@ -14,7 +14,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
       },
     });
 
-    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?\..*)?$/, {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?.*)?$/, {
       statusCode: 200,
       body: {
         items: [
