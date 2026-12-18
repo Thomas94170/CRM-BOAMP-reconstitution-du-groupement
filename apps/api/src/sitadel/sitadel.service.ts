@@ -23,9 +23,45 @@ export interface SitadelQueryOptions {
   statut?: string;
   natureProjet?: string;
   surfaceMin?: number;
+  onlyWithSiren?: boolean;
   search?: string;
   page?: number;
   limit?: number;
+}
+
+export interface SitadelDetailResponse extends PermisSitadel {
+  details: {
+    surfaces: {
+      habitation: number;
+      bureaux: number;
+      commerce: number;
+      industrie: number;
+      entrepot: number;
+      hebergement: number;
+      servicePublic: number;
+    };
+    travaux: {
+      extension: boolean;
+      surelevation: boolean;
+      niveauxSupp: boolean;
+      nbNiveauxMax: number;
+      recoursArchitecte: boolean;
+      superficieTerrain: number;
+    };
+    cadastre: string | null;
+    jalons: {
+      depot: string | null;
+      autorisation: string | null;
+      ouvertureChantierDoc: string | null;
+      achevementDaact: string | null;
+    };
+  };
+  entrepriseInfo: {
+    nomComplet: string | null;
+    naf: string | null;
+    adresseSiege: string | null;
+    dirigeants: string[];
+  } | null;
 }
 
 @Injectable()
@@ -213,6 +249,9 @@ export class SitadelService {
     if (typeof query.surfaceMin === 'number' && Number.isFinite(query.surfaceMin) && query.surfaceMin > 0) {
       where.surfaceCreee = { gte: query.surfaceMin };
     }
+    if (query.onlyWithSiren) {
+      where.sirenDemandeur = { not: null };
+    }
     if (query.search?.trim()) {
       const term = query.search.trim();
       where.OR = [
@@ -262,11 +301,93 @@ export class SitadelService {
     return { data, total, page, limit };
   }
 
-  async findOne(id: string): Promise<PermisSitadel> {
+  private async fetchEntrepriseDetails(siren: string): Promise<SitadelDetailResponse['entrepriseInfo']> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(
+        `https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(siren)}&per_page=1`,
+        { signal: controller.signal },
+      );
+      if (!res.ok) return null;
+      const payload = (await res.json()) as {
+        results?: Array<{
+          siren?: string;
+          nom_complet?: string;
+          activite_principale?: string;
+          siege?: { adresse?: string };
+          dirigeants?: Array<{ nom?: string; prenoms?: string; qualite?: string }>;
+        }>;
+      };
+      const match = payload.results?.[0];
+      if (!match || match.siren !== siren) return null;
+      const dirigeants = (match.dirigeants ?? [])
+        .slice(0, 5)
+        .map((d) => [d.prenoms, d.nom, d.qualite ? `(${d.qualite})` : ''].filter(Boolean).join(' '))
+        .filter(Boolean);
+      return {
+        nomComplet: match.nom_complet ?? null,
+        naf: match.activite_principale ?? null,
+        adresseSiege: match.siege?.adresse ?? null,
+        dirigeants,
+      };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async findOne(id: string): Promise<SitadelDetailResponse> {
     const item = await this.prisma.permisSitadel.findUnique({ where: { id } });
     if (!item) {
       throw new NotFoundException(`Permis Sitadel ${id} introuvable.`);
     }
-    return item;
+
+    const raw = (item.donneesBrutes ?? {}) as Record<string, unknown>;
+    const num = (key: string) => {
+      const val = Number(raw[key]);
+      return Number.isFinite(val) ? val : 0;
+    };
+    const str = (key: string) => (typeof raw[key] === 'string' && raw[key].trim() ? raw[key].trim() : null);
+
+    const sec = str('SEC_CADASTRE1');
+    const par = str('NUM_CADASTRE1');
+    const cadastre = sec && par ? `${sec} ${par}` : sec || par;
+
+    const entrepriseInfo = item.sirenDemandeur
+      ? await this.fetchEntrepriseDetails(item.sirenDemandeur)
+      : null;
+
+    return {
+      ...item,
+      details: {
+        surfaces: {
+          habitation: num('SURF_HAB_CREEE'),
+          bureaux: num('SURF_BUR_CREEE'),
+          commerce: num('SURF_COM_CREEE'),
+          industrie: num('SURF_IND_CREEE'),
+          entrepot: num('SURF_ENT_CREEE'),
+          hebergement: num('SURF_HEB_CREEE'),
+          servicePublic: num('SURF_PUB_CREEE'),
+        },
+        travaux: {
+          extension: Boolean(raw.I_EXTENSION),
+          surelevation: Boolean(raw.I_SURELEVATION),
+          niveauxSupp: Boolean(raw.I_NIVSUPP),
+          nbNiveauxMax: num('NB_NIV_MAX'),
+          recoursArchitecte: Boolean(raw.REC_ARCHI),
+          superficieTerrain: num('SUPERFICIE_TERRAIN'),
+        },
+        cadastre,
+        jalons: {
+          depot: str('DR_DEPOT'),
+          autorisation: str('DATE_REELLE_AUTORISATION'),
+          ouvertureChantierDoc: str('DATE_REELLE_DOC'),
+          achevementDaact: str('DATE_REELLE_DAACT'),
+        },
+      },
+      entrepriseInfo,
+    };
   }
 }

@@ -1,7 +1,6 @@
 import { Controller, Get, HttpCode, HttpStatus, Inject, Param, Post, Query } from '@nestjs/common';
-import { PermisSitadel } from '@crm/db';
 import { NatureProjetSitadel } from './sitadel.normalizer';
-import { SitadelService } from './sitadel.service';
+import { SitadelDetailResponse, SitadelService } from './sitadel.service';
 
 @Controller()
 export class SitadelController {
@@ -34,6 +33,7 @@ export class SitadelController {
     @Query('statut') statut?: string,
     @Query('natureProjet') natureProjet?: string,
     @Query('surfaceMin') surfaceMinRaw?: string,
+    @Query('onlyWithSiren') onlyWithSirenRaw?: string,
     @Query('search') search?: string,
     @Query('page') pageRaw?: string,
     @Query('limit') limitRaw?: string,
@@ -41,12 +41,14 @@ export class SitadelController {
     const surfaceMin = surfaceMinRaw ? Number(surfaceMinRaw) : undefined;
     const page = pageRaw ? Number(pageRaw) : undefined;
     const limit = limitRaw ? Number(limitRaw) : undefined;
+    const onlyWithSiren = onlyWithSirenRaw === 'true';
 
     return this.sitadelService.findAll({
       departement,
       statut,
       natureProjet,
       surfaceMin: Number.isFinite(surfaceMin) ? surfaceMin : undefined,
+      onlyWithSiren,
       search,
       page: Number.isFinite(page) ? page : undefined,
       limit: Number.isFinite(limit) ? limit : undefined,
@@ -54,7 +56,7 @@ export class SitadelController {
   }
 
   @Get('sitadel/:id')
-  async findOne(@Param('id') id: string): Promise<PermisSitadel> {
+  async findOne(@Param('id') id: string): Promise<SitadelDetailResponse> {
     return this.sitadelService.findOne(id);
   }
 }
