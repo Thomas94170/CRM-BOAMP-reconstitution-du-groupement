@@ -525,8 +525,8 @@ export default function DpeRenovationPage() {
                               )}
                               {ent.dirigeants.length > 0 && (
                                 <ul className="mt-1 list-disc pl-4 text-[11px] text-slate-700">
-                                  {ent.dirigeants.map((d) => (
-                                    <li key={d}>{d}</li>
+                                  {ent.dirigeants.map((d, idx) => (
+                                    <li key={`${d}-${idx}`}>{d}</li>
                                   ))}
                                 </ul>
                               )}
