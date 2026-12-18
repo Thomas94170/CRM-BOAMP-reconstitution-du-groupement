@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ContactsModule } from './contacts/contacts.module';
+import { DpeModule } from './dpe/dpe.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { HealthController } from './health.controller';
 import { IngestionModule } from './ingestion/ingestion.module';
@@ -18,6 +19,7 @@ import { WatchlistsModule } from './watchlists/watchlists.module';
     PrismaModule,
     AuthModule,
     ContactsModule,
+    DpeModule,
     EmbeddingsModule,
     IngestionModule,
     LlmModule,

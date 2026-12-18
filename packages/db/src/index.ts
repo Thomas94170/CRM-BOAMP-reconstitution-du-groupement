@@ -23,4 +23,5 @@ export type {
   RapprochementCandidat,
   Candidature,
   PermisSitadel,
+  BienDpeAdeme,
 } from '@prisma/client';

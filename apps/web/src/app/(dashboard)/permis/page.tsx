@@ -576,8 +576,8 @@ export default function PermisSitadelPage() {
                             <div className="pt-1">
                               <div className="text-[10px] font-semibold uppercase text-slate-500">Dirigeants</div>
                               <ul className="mt-0.5 list-disc pl-4 text-[11px] text-slate-700">
-                                {selectedDetail.entrepriseInfo.dirigeants.map((d) => (
-                                  <li key={d}>{d}</li>
+                                {selectedDetail.entrepriseInfo.dirigeants.map((d, idx) => (
+                                  <li key={`${d}-${idx}`}>{d}</li>
                                 ))}
                               </ul>
                             </div>
