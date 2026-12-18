@@ -22,4 +22,5 @@ export type {
   AlertNotification,
   RapprochementCandidat,
   Candidature,
+  PermisSitadel,
 } from '@prisma/client';
