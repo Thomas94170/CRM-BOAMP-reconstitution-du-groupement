@@ -31,3 +31,7 @@ _Avoid_: Filiale, Siège, Bureau
 **Contact**:
 Un décideur nominatif (Directeur d'agence, Directeur de travaux, Architecte associé, Conducteur d'opérations, etc.) rattaché à une `AgenceLocale` et ciblable en prospection.
 _Avoid_: Lead, Prospect, Profil
+
+**Candidature**:
+Le suivi commercial privé d'une `OperationBTP` en consultation ouverte (`A_ETUDIER`, `EN_CHIFFRAGE`, `DEPOSEE`, `ABANDONNEE`, avec note), permettant à une entreprise ou un artisan de piloter sa réponse au marché public.
+_Avoid_: Dossier de réponse, Offre, Soumission

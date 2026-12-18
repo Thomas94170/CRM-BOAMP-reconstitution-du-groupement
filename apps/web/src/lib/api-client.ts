@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001';
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '/api';
 
 export class ApiError extends Error {
   constructor(
@@ -27,14 +27,26 @@ async function tryRefreshSession(): Promise<boolean> {
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit, retryOn401 = true): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...init,
-    credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
+  const method = init?.method ?? 'GET';
+  const url = `${API_URL}${path}`;
+  console.info(`[API] ${method} ${url}`);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch (err) {
+    console.error(`[API] Network/CORS error on ${method} ${url}:`, err);
+    throw err;
+  }
+
+  console.info(`[API] ${method} ${url} -> ${response.status}`);
 
   if (response.status === 401 && retryOn401 && !path.startsWith('/auth/')) {
     const refreshed = await tryRefreshSession();

@@ -10,47 +10,16 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
-import { IsEmail, IsString, MinLength } from 'class-validator';
 import { Request, Response } from 'express';
 import { UserSession } from '@crm/shared';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { AuthService } from './auth.service';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { LoginDto } from './dto/login.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { SendResetLinkDto } from './dto/send-reset-link.dto';
 import { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } from './strategies/jwt.strategy';
-
-export class LoginDto {
-  @IsEmail()
-  email!: string;
-
-  @IsString()
-  @MinLength(1)
-  password!: string;
-}
-
-export class ChangePasswordDto {
-  @IsString()
-  @MinLength(1)
-  currentPassword!: string;
-
-  @IsString()
-  @MinLength(8)
-  newPassword!: string;
-}
-
-export class SendResetLinkDto {
-  @IsEmail()
-  email!: string;
-}
-
-export class ResetPasswordDto {
-  @IsString()
-  @MinLength(1)
-  token!: string;
-
-  @IsString()
-  @MinLength(8)
-  newPassword!: string;
-}
 
 @Controller('auth')
 export class AuthController {
