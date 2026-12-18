@@ -2,7 +2,7 @@ describe('File de validation — Écran 4B (Ticket 05)', () => {
   it('displays pending matches and allows 1-click merge and reject', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', '**/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,7 +14,7 @@ describe('File de validation — Écran 4B (Ticket 05)', () => {
       },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/validation', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/validation$/, {
       statusCode: 200,
       body: {
         items: [
@@ -65,8 +65,8 @@ describe('File de validation — Écran 4B (Ticket 05)', () => {
       },
     }).as('valList');
 
-    cy.intercept('POST', '**/validation/cand_1/merge', { statusCode: 200, body: { statut: 'VALIDEE' } }).as('mergeReq');
-    cy.intercept('POST', '**/validation/cand_2/reject', { statusCode: 200, body: { statut: 'REJETEE' } }).as('rejectReq');
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/validation\/cand_1\/merge$/, { statusCode: 200, body: { statut: 'VALIDEE' } }).as('mergeReq');
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/validation\/cand_2\/reject$/, { statusCode: 200, body: { statut: 'REJETEE' } }).as('rejectReq');
 
     cy.visit('/validation');
     cy.wait('@valList');
