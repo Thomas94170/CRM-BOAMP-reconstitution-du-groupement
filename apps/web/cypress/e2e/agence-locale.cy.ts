@@ -2,7 +2,7 @@ describe('Résolution AgenceLocale — Écran 3B (Ticket 06)', () => {
   it('displays AgenceLocale info, SIEGE_PAR_DEFAUT badge, resolve button, and manual override', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', 'http://localhost:3001/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,7 +14,7 @@ describe('Résolution AgenceLocale — Écran 3B (Ticket 06)', () => {
       },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/validation', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/validation$/, {
       statusCode: 200,
       body: { items: [], total: 0 },
     });
@@ -105,17 +105,17 @@ describe('Résolution AgenceLocale — Écran 3B (Ticket 06)', () => {
       ],
     };
 
-    cy.intercept('GET', 'http://localhost:3001/operations/op_1', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations\/op_1$/, {
       statusCode: 200,
       body: initialOperation,
     }).as('getOperation');
 
-    cy.intercept('POST', 'http://localhost:3001/operations/op_1/resolve-agences', {
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/operations\/op_1\/resolve-agences$/, {
       statusCode: 201,
       body: { operationId: 'op_1', resolvedCount: 2, skippedCount: 0 },
     }).as('resolveAgences');
 
-    cy.intercept('PATCH', 'http://localhost:3001/operations/intervenants/int_1/agence', {
+    cy.intercept('PATCH', /(?:localhost:3001|\/api)\/operations\/intervenants\/int_1\/agence$/, {
       statusCode: 200,
       body: {
         id: 'int_1',

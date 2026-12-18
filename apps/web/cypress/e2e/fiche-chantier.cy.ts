@@ -2,7 +2,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
   it('navigates from Radar to /operations/[id] and displays intervenants, lots, and avis tabs', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', '**/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,7 +14,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
       },
     });
 
-    cy.intercept('GET', '**/operations?*', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?\..*)?$/, {
       statusCode: 200,
       body: {
         items: [
@@ -39,7 +39,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
       },
     });
 
-    cy.intercept('GET', '**/operations/op_1', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations\/op_1$/, {
       statusCode: 200,
       body: {
         id: 'op_1',
@@ -127,7 +127,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
 
   it('displays chronological Loi MOP timeline (MOE -> MOEX -> Travaux) on merged OperationBTP', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
-    cy.intercept('GET', '**/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -138,7 +138,7 @@ describe('Fiche Chantier 360° — Écran 3B (Ticket 03)', () => {
         },
       },
     });
-    cy.intercept('GET', 'http://localhost:3001/operations/op_mop_1', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations\/op_mop_1$/, {
       statusCode: 200,
       body: {
         id: 'op_mop_1',

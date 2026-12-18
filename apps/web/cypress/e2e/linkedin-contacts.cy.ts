@@ -2,7 +2,7 @@ describe('Requêtes booléennes LinkedIn, Contacts & Export CSV — Écran 3B (T
   it('displays LinkedIn query actions, creates a contact, and exports CSV', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', 'http://localhost:3001/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,7 +14,7 @@ describe('Requêtes booléennes LinkedIn, Contacts & Export CSV — Écran 3B (T
       },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/validation', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/validation$/, {
       statusCode: 200,
       body: { items: [], total: 0 },
     });
@@ -63,7 +63,7 @@ describe('Requêtes booléennes LinkedIn, Contacts & Export CSV — Écran 3B (T
     };
 
     let created = false;
-    cy.intercept('GET', 'http://localhost:3001/operations/op_1', (req) => {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations\/op_1$/, (req) => {
       req.reply({
         statusCode: 200,
         body: created
@@ -88,7 +88,7 @@ describe('Requêtes booléennes LinkedIn, Contacts & Export CSV — Écran 3B (T
       });
     }).as('getOperation');
 
-    cy.intercept('POST', 'http://localhost:3001/contacts', (req) => {
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/contacts$/, (req) => {
       created = true;
       req.reply({
         statusCode: 201,
@@ -99,7 +99,7 @@ describe('Requêtes booléennes LinkedIn, Contacts & Export CSV — Écran 3B (T
       });
     }).as('createContact');
 
-    cy.intercept('GET', 'http://localhost:3001/operations/op_1/contacts/export.csv', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations\/op_1\/contacts\/export\.csv$/, {
       statusCode: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',

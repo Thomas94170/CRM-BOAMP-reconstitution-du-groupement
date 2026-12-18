@@ -2,7 +2,7 @@ describe('Filtre Année & Mois sur le Radar (/)', () => {
   it('filters operations by year and month from the left sidebar', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', 'http://localhost:3001/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,17 +14,17 @@ describe('Filtre Année & Mois sur le Radar (/)', () => {
       },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/validation', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/validation$/, {
       statusCode: 200,
       body: { items: [], total: 0 },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/watchlists/alerts*', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/watchlists\/alerts.*$/, {
       statusCode: 200,
       body: { items: [], unreadCount: 0 },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/operations?*', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/operations(\?\..*)?$/, {
       statusCode: 200,
       body: { items: [], total: 0, page: 1, pageSize: 5 },
     }).as('getOps');
