@@ -28,6 +28,14 @@ export interface DpeQueryOptions {
   limit?: number;
 }
 
+export interface DpeEntrepriseMatch {
+  siren: string;
+  nomComplet: string;
+  naf: string | null;
+  adresse: string | null;
+  dirigeants: string[];
+}
+
 export interface DpeDetailResponse extends BienDpeAdeme {
   details: {
     isolation: {
@@ -50,6 +58,7 @@ export interface DpeDetailResponse extends BienDpeAdeme {
     periodeConstruction: string | null;
     methodeDpe: string | null;
   };
+  entreprisesAdresse: DpeEntrepriseMatch[];
 }
 
 @Injectable()
@@ -238,6 +247,52 @@ export class DpeService {
     return { data, total, page, limit };
   }
 
+  private async fetchEntreprisesByAddress(
+    adresse: string | null,
+    codePostal: string | null,
+    commune: string | null,
+  ): Promise<DpeEntrepriseMatch[]> {
+    const query = [adresse, codePostal, commune].filter(Boolean).join(' ').trim();
+    if (!query) return [];
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(
+        `https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(query)}&per_page=5`,
+        { signal: controller.signal },
+      );
+      if (!res.ok) return [];
+      const payload = (await res.json()) as {
+        results?: Array<{
+          siren?: string;
+          nom_complet?: string;
+          activite_principale?: string;
+          siege?: { adresse?: string; code_postal?: string };
+          dirigeants?: Array<{ nom?: string; prenoms?: string; qualite?: string }>;
+        }>;
+      };
+      return (payload.results ?? [])
+        .filter((r) => Boolean(r.siren && r.nom_complet))
+        .filter((r) => !codePostal || !r.siege?.code_postal || r.siege.code_postal === codePostal)
+        .slice(0, 5)
+        .map((r) => ({
+          siren: r.siren!,
+          nomComplet: r.nom_complet!,
+          naf: r.activite_principale ?? null,
+          adresse: r.siege?.adresse ?? null,
+          dirigeants: (r.dirigeants ?? [])
+            .slice(0, 3)
+            .map((d) => [d.prenoms, d.nom, d.qualite ? `(${d.qualite})` : ''].filter(Boolean).join(' '))
+            .filter(Boolean),
+        }));
+    } catch {
+      return [];
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async findOne(id: string): Promise<DpeDetailResponse> {
     const item = await this.prisma.bienDpeAdeme.findUnique({ where: { id } });
     if (!item) {
@@ -250,6 +305,12 @@ export class DpeService {
       const val = Number(raw[key]);
       return raw[key] !== null && raw[key] !== undefined && Number.isFinite(val) ? val : null;
     };
+
+    const isB2bCandidate =
+      item.categorie === 'TERTIAIRE' || item.typeBatiment?.toLowerCase() === 'immeuble';
+    const entreprisesAdresse = isB2bCandidate
+      ? await this.fetchEntreprisesByAddress(item.adresse, item.codePostal, item.commune)
+      : [];
 
     return {
       ...item,
@@ -274,6 +335,7 @@ export class DpeService {
         periodeConstruction: str('periode_construction'),
         methodeDpe: str('methode_application_dpe') ?? str('methode_dpe'),
       },
+      entreprisesAdresse,
     };
   }
 }

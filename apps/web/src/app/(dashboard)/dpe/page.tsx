@@ -46,6 +46,13 @@ interface BienDpeDetail extends BienDpeItem {
     periodeConstruction: string | null;
     methodeDpe: string | null;
   };
+  entreprisesAdresse: Array<{
+    siren: string;
+    nomComplet: string;
+    naf: string | null;
+    adresse: string | null;
+    dirigeants: string[];
+  }>;
 }
 
 interface DpeListResponse {
@@ -496,6 +503,47 @@ export default function DpeRenovationPage() {
                         </a>
                       </div>
                     </div>
+                  </section>
+
+                  <section className="space-y-2">
+                    <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Entreprises / Décideurs à cette adresse
+                    </h3>
+                    {selectedDetail.categorie === 'TERTIAIRE' ||
+                    selectedDetail.typeBatiment?.toLowerCase() === 'immeuble' ? (
+                      selectedDetail.entreprisesAdresse.length > 0 ? (
+                        <div className="space-y-2">
+                          {selectedDetail.entreprisesAdresse.map((ent) => (
+                            <div key={ent.siren} className="rounded-md border border-slate-200 p-3">
+                              <div className="font-semibold text-slate-900">{ent.nomComplet}</div>
+                              <div className="font-mono text-[11px] text-slate-600">
+                                SIREN : {ent.siren}
+                                {ent.naf ? ` · NAF ${ent.naf}` : ''}
+                              </div>
+                              {ent.adresse && (
+                                <div className="mt-0.5 text-[11px] text-slate-500">{ent.adresse}</div>
+                              )}
+                              {ent.dirigeants.length > 0 && (
+                                <ul className="mt-1 list-disc pl-4 text-[11px] text-slate-700">
+                                  {ent.dirigeants.map((d) => (
+                                    <li key={d}>{d}</li>
+                                  ))}
+                                </ul>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-md border border-slate-200 p-3 text-slate-500">
+                          Aucune entreprise ou SCI identifiée à cette adresse exacte dans la base Sirene.
+                        </div>
+                      )
+                    ) : (
+                      <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-slate-600">
+                        Bien résidentiel individuel (particulier) : aucune identité nominative communiquée (RGPD).
+                        Exploitable pour du ciblage géographique / boîtage local.
+                      </div>
+                    )}
                   </section>
 
                   <section className="space-y-2">
