@@ -7,6 +7,7 @@ import { apiFetch } from '@/lib/api-client';
 
 const NAV_ITEMS = [
   { href: '/', label: 'Radar Chantiers' },
+  { href: '/missions', label: 'Missions pour vous' },
   { href: '/appels-offres', label: "Appels d'offres < 90 k€" },
   { href: '/permis', label: 'Permis de construire' },
   { href: '/dpe', label: 'Rénovation DPE' },
