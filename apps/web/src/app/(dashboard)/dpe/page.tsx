@@ -53,6 +53,7 @@ interface BienDpeDetail extends BienDpeItem {
     adresse: string | null;
     dirigeants: string[];
   }>;
+  totalEntreprisesAdresse: number;
 }
 
 interface DpeListResponse {
@@ -508,30 +509,55 @@ export default function DpeRenovationPage() {
                   <section className="space-y-2">
                     <h3 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Entreprises / Décideurs à cette adresse
+                      {selectedDetail.entreprisesAdresse.length > 0 && (
+                        <span className="ml-1.5 font-normal text-slate-400">
+                          ({selectedDetail.entreprisesAdresse.length}
+                          {selectedDetail.totalEntreprisesAdresse > selectedDetail.entreprisesAdresse.length
+                            ? ` sur ${selectedDetail.totalEntreprisesAdresse}`
+                            : ''})
+                        </span>
+                      )}
                     </h3>
                     {selectedDetail.categorie === 'TERTIAIRE' ||
                     selectedDetail.typeBatiment?.toLowerCase() === 'immeuble' ? (
                       selectedDetail.entreprisesAdresse.length > 0 ? (
                         <div className="space-y-2">
-                          {selectedDetail.entreprisesAdresse.map((ent) => (
-                            <div key={ent.siren} className="rounded-md border border-slate-200 p-3">
-                              <div className="font-semibold text-slate-900">{ent.nomComplet}</div>
-                              <div className="font-mono text-[11px] text-slate-600">
-                                SIREN : {ent.siren}
-                                {ent.naf ? ` · NAF ${ent.naf}` : ''}
+                          <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+                            {selectedDetail.entreprisesAdresse.map((ent) => (
+                              <div key={ent.siren} className="rounded-md border border-slate-200 p-3">
+                                <div className="font-semibold text-slate-900">{ent.nomComplet}</div>
+                                <div className="font-mono text-[11px] text-slate-600">
+                                  SIREN : {ent.siren}
+                                  {ent.naf ? ` · NAF ${ent.naf}` : ''}
+                                </div>
+                                {ent.adresse && (
+                                  <div className="mt-0.5 text-[11px] text-slate-500">{ent.adresse}</div>
+                                )}
+                                {ent.dirigeants.length > 0 && (
+                                  <ul className="mt-1 list-disc pl-4 text-[11px] text-slate-700">
+                                    {ent.dirigeants.map((d, idx) => (
+                                      <li key={`${d}-${idx}`}>{d}</li>
+                                    ))}
+                                  </ul>
+                                )}
                               </div>
-                              {ent.adresse && (
-                                <div className="mt-0.5 text-[11px] text-slate-500">{ent.adresse}</div>
-                              )}
-                              {ent.dirigeants.length > 0 && (
-                                <ul className="mt-1 list-disc pl-4 text-[11px] text-slate-700">
-                                  {ent.dirigeants.map((d, idx) => (
-                                    <li key={`${d}-${idx}`}>{d}</li>
-                                  ))}
-                                </ul>
-                              )}
-                            </div>
-                          ))}
+                            ))}
+                          </div>
+                          {selectedDetail.totalEntreprisesAdresse > selectedDetail.entreprisesAdresse.length && (
+                            <a
+                              href={`https://annuaire-entreprises.data.gouv.fr/rechercher?terme=${encodeURIComponent(
+                                [selectedDetail.adresse, selectedDetail.codePostal, selectedDetail.commune]
+                                  .filter(Boolean)
+                                  .join(' '),
+                              )}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:underline"
+                            >
+                              Voir les {selectedDetail.totalEntreprisesAdresse} résultats sur l&apos;Annuaire des Entreprises
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          )}
                         </div>
                       ) : (
                         <div className="rounded-md border border-slate-200 p-3 text-slate-500">

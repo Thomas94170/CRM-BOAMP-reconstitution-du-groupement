@@ -59,6 +59,7 @@ export interface DpeDetailResponse extends BienDpeAdeme {
     methodeDpe: string | null;
   };
   entreprisesAdresse: DpeEntrepriseMatch[];
+  totalEntreprisesAdresse: number;
 }
 
 @Injectable()
@@ -251,19 +252,20 @@ export class DpeService {
     adresse: string | null,
     codePostal: string | null,
     commune: string | null,
-  ): Promise<DpeEntrepriseMatch[]> {
+  ): Promise<{ items: DpeEntrepriseMatch[]; total: number }> {
     const query = [adresse, codePostal, commune].filter(Boolean).join(' ').trim();
-    if (!query) return [];
+    if (!query) return { items: [], total: 0 };
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 3000);
     try {
       const res = await fetch(
-        `https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(query)}&per_page=5`,
+        `https://recherche-entreprises.api.gouv.fr/search?q=${encodeURIComponent(query)}&per_page=25`,
         { signal: controller.signal },
       );
-      if (!res.ok) return [];
+      if (!res.ok) return { items: [], total: 0 };
       const payload = (await res.json()) as {
+        total_results?: number;
         results?: Array<{
           siren?: string;
           nom_complet?: string;
@@ -272,10 +274,9 @@ export class DpeService {
           dirigeants?: Array<{ nom?: string; prenoms?: string; qualite?: string }>;
         }>;
       };
-      return (payload.results ?? [])
+      const items = (payload.results ?? [])
         .filter((r) => Boolean(r.siren && r.nom_complet))
         .filter((r) => !codePostal || !r.siege?.code_postal || r.siege.code_postal === codePostal)
-        .slice(0, 5)
         .map((r) => ({
           siren: r.siren!,
           nomComplet: r.nom_complet!,
@@ -286,8 +287,12 @@ export class DpeService {
             .map((d) => [d.prenoms, d.nom, d.qualite ? `(${d.qualite})` : ''].filter(Boolean).join(' '))
             .filter(Boolean),
         }));
+      return {
+        items,
+        total: typeof payload.total_results === 'number' ? Math.max(payload.total_results, items.length) : items.length,
+      };
     } catch {
-      return [];
+      return { items: [], total: 0 };
     } finally {
       clearTimeout(timer);
     }
@@ -308,9 +313,9 @@ export class DpeService {
 
     const isB2bCandidate =
       item.categorie === 'TERTIAIRE' || item.typeBatiment?.toLowerCase() === 'immeuble';
-    const entreprisesAdresse = isB2bCandidate
+    const entreprisesResult = isB2bCandidate
       ? await this.fetchEntreprisesByAddress(item.adresse, item.codePostal, item.commune)
-      : [];
+      : { items: [], total: 0 };
 
     return {
       ...item,
@@ -335,7 +340,8 @@ export class DpeService {
         periodeConstruction: str('periode_construction'),
         methodeDpe: str('methode_application_dpe') ?? str('methode_dpe'),
       },
-      entreprisesAdresse,
+      entreprisesAdresse: entreprisesResult.items,
+      totalEntreprisesAdresse: entreprisesResult.total,
     };
   }
 }
