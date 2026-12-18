@@ -24,4 +24,5 @@ export type {
   Candidature,
   PermisSitadel,
   BienDpeAdeme,
+  ProfilActivite,
 } from '@prisma/client';
