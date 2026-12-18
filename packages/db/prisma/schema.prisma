@@ -370,3 +370,32 @@ model PermisSitadel {
   @@index([dateDepot])
   @@map("permis_sitadel")
 }
+
+model BienDpeAdeme {
+  id                  String    @id @default(cuid())
+  numeroDpe           String    @unique @map("numero_dpe")
+  categorie           String
+  etiquetteDpe        String    @map("etiquette_dpe")
+  etiquetteGes        String?   @map("etiquette_ges")
+  typeBatiment        String?   @map("type_batiment")
+  secteurActivite     String?   @map("secteur_activite")
+  surface             Float     @default(0)
+  anneeConstruction   Int?      @map("annee_construction")
+  energieChauffage    String?   @map("energie_chauffage")
+  consoKwhEpM2An      Float?    @map("conso_kwh_ep_m2_an")
+  codeDepartement     String    @map("code_departement")
+  codePostal          String?   @map("code_postal")
+  commune             String?
+  adresse             String?
+  dateEtablissement   DateTime? @map("date_etablissement")
+  donneesBrutes       Json?     @map("donnees_brutes")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  @@index([codeDepartement])
+  @@index([etiquetteDpe])
+  @@index([categorie])
+  @@index([surface])
+  @@index([energieChauffage])
+  @@map("biens_dpe_ademe")
+}
