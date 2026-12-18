@@ -338,3 +338,35 @@ model Candidature {
   @@index([statut])
   @@map("candidatures")
 }
+
+model PermisSitadel {
+  id                    String    @id @default(cuid())
+  numDau                String    @unique @map("num_dau")
+  typeDau               String    @map("type_dau")
+  etatDau               Int?      @map("etat_dau")
+  statut                String
+  natureProjet          String    @map("nature_projet")
+  surfaceCreee          Float     @default(0) @map("surface_creee")
+  nbLogements           Int       @default(0) @map("nb_logements")
+  codeDepartement       String    @map("code_departement")
+  departement           String?
+  codeCommune           String?   @map("code_commune")
+  commune               String?
+  codePostal            String?   @map("code_postal")
+  adresse               String?
+  sirenDemandeur        String?   @map("siren_demandeur")
+  denominationDemandeur String?   @map("denomination_demandeur")
+  dateDepot             DateTime? @map("date_depot")
+  dateAutorisation      DateTime? @map("date_autorisation")
+  anneeDepot            Int?      @map("annee_depot")
+  donneesBrutes         Json?     @map("donnees_brutes")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@index([codeDepartement])
+  @@index([statut])
+  @@index([natureProjet])
+  @@index([surfaceCreee])
+  @@index([dateDepot])
+  @@map("permis_sitadel")
+}

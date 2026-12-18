@@ -10,6 +10,7 @@ import { LlmModule } from './llm/llm.module';
 import { OperationsModule } from './operations/operations.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SireneModule } from './sirene/sirene.module';
+import { SitadelModule } from './sitadel/sitadel.module';
 import { WatchlistsModule } from './watchlists/watchlists.module';
 
 @Module({
@@ -22,6 +23,7 @@ import { WatchlistsModule } from './watchlists/watchlists.module';
     LlmModule,
     OperationsModule,
     SireneModule,
+    SitadelModule,
     WatchlistsModule,
   ],
   controllers: [HealthController],
