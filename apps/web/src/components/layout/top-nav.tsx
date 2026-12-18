@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { href: '/dpe', label: 'Rénovation DPE' },
   { href: '/validation', label: 'Validation' },
   { href: '/watchlists', label: 'Watchlists' },
+  { href: '/profil', label: 'Mon Profil' },
 ];
 
 export function TopNav({

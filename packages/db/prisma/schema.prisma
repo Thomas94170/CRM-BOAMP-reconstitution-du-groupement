@@ -29,7 +29,8 @@ model User {
   createdAt            DateTime  @default(now()) @map("created_at")
   updatedAt            DateTime  @updatedAt @map("updated_at")
 
-  refreshTokens RefreshToken[]
+  refreshTokens  RefreshToken[]
+  profilActivite ProfilActivite?
 
   @@map("users")
 }
@@ -398,4 +399,34 @@ model BienDpeAdeme {
   @@index([surface])
   @@index([energieChauffage])
   @@map("biens_dpe_ademe")
+}
+
+model ProfilActivite {
+  id                 String   @id @default(cuid())
+  userId             String   @unique @map("user_id")
+  siren              String?
+  siret              String?
+  raisonSociale      String?  @map("raison_sociale")
+  codeNaf            String?  @map("code_naf")
+  adresseSiege       String?  @map("adresse_siege")
+  codePostal         String?  @map("code_postal")
+  commune            String?
+  latitude           Float?
+  longitude          Float?
+  corpsEtat          String[] @default([]) @map("corps_etat")
+  departements       String[] @default([])
+  rayonKm            Int?     @map("rayon_km")
+  budgetMin          Int?     @map("budget_min")
+  budgetMax          Int?     @map("budget_max")
+  surfaceMinM2       Int?     @map("surface_min_m2")
+  motsCles           String[] @default([]) @map("mots_cles")
+  qualifications     String[] @default([])
+  watchlistId        String?  @map("watchlist_id")
+  onboardingComplete Boolean  @default(false) @map("onboarding_complete")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profils_activite")
 }
