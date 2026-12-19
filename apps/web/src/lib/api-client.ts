@@ -31,13 +31,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit, retryOn401 =
   const url = `${API_URL}${path}`;
   console.info(`[API] ${method} ${url}`);
 
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
   let response: Response;
   try {
     response = await fetch(url, {
       ...init,
       credentials: 'include',
       headers: {
-        'Content-Type': 'application/json',
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         ...(init?.headers ?? {}),
       },
     });
