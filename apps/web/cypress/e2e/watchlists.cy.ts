@@ -2,7 +2,7 @@ describe('Watchlists & Alertes — Écran /watchlists (Ticket 08)', () => {
   it('creates a watchlist, scans operations, displays alert, and marks it read', () => {
     cy.setCookie('crm_access_token', 'e2e-token');
 
-    cy.intercept('GET', 'http://localhost:3001/auth/me', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/auth\/me$/, {
       statusCode: 200,
       body: {
         user: {
@@ -14,7 +14,7 @@ describe('Watchlists & Alertes — Écran /watchlists (Ticket 08)', () => {
       },
     });
 
-    cy.intercept('GET', 'http://localhost:3001/validation', {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/validation$/, {
       statusCode: 200,
       body: { items: [], total: 0 },
     });
@@ -22,16 +22,16 @@ describe('Watchlists & Alertes — Écran /watchlists (Ticket 08)', () => {
     let watchlists: Array<Record<string, unknown>> = [];
     let alerts: Array<Record<string, unknown>> = [];
 
-    cy.intercept('GET', 'http://localhost:3001/watchlists', (req) => {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/watchlists$/, (req) => {
       req.reply({ statusCode: 200, body: watchlists });
     }).as('getWatchlists');
 
-    cy.intercept('GET', 'http://localhost:3001/watchlists/alerts*', (req) => {
+    cy.intercept('GET', /(?:localhost:3001|\/api)\/watchlists\/alerts.*$/, (req) => {
       const unreadCount = alerts.filter((a) => !a.lu).length;
       req.reply({ statusCode: 200, body: { items: alerts, unreadCount } });
     }).as('getAlerts');
 
-    cy.intercept('POST', 'http://localhost:3001/watchlists', (req) => {
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/watchlists$/, (req) => {
       const created = {
         id: 'wl_1',
         nom: req.body.nom,
@@ -48,7 +48,7 @@ describe('Watchlists & Alertes — Écran /watchlists (Ticket 08)', () => {
       req.reply({ statusCode: 201, body: created });
     }).as('createWatchlist');
 
-    cy.intercept('POST', 'http://localhost:3001/watchlists/wl_1/scan', (req) => {
+    cy.intercept('POST', /(?:localhost:3001|\/api)\/watchlists\/wl_1\/scan$/, (req) => {
       alerts = [
         {
           id: 'al_1',
@@ -68,7 +68,7 @@ describe('Watchlists & Alertes — Écran /watchlists (Ticket 08)', () => {
       req.reply({ statusCode: 201, body: { watchlistId: 'wl_1', alertsTriggered: 1 } });
     }).as('scanWatchlist');
 
-    cy.intercept('PATCH', 'http://localhost:3001/watchlists/alerts/al_1/read', (req) => {
+    cy.intercept('PATCH', /(?:localhost:3001|\/api)\/watchlists\/alerts\/al_1\/read$/, (req) => {
       alerts = alerts.map((a) => ({ ...a, lu: true }));
       req.reply({ statusCode: 200, body: { id: 'al_1', lu: true } });
     }).as('markRead');
