@@ -11,6 +11,7 @@ const NAV_ITEMS = [
   { href: '/appels-offres', label: "Appels d'offres < 90 k€" },
   { href: '/permis', label: 'Permis de construire' },
   { href: '/dpe', label: 'Rénovation DPE' },
+  { href: '/coffre-fort', label: 'Coffre-fort' },
   { href: '/validation', label: 'Validation' },
   { href: '/watchlists', label: 'Watchlists' },
   { href: '/profil', label: 'Mon Profil' },

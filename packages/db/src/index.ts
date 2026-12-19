@@ -7,6 +7,7 @@ export {
   StatutVerification,
   StatutRapprochement,
   StatutCandidature,
+  CategorieDocument,
 } from '@prisma/client';
 export type {
   User,
@@ -25,4 +26,6 @@ export type {
   PermisSitadel,
   BienDpeAdeme,
   ProfilActivite,
+  DocumentEntreprise,
+  ReferenceChantier,
 } from '@prisma/client';

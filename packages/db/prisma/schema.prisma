@@ -31,6 +31,8 @@ model User {
 
   refreshTokens  RefreshToken[]
   profilActivite ProfilActivite?
+  documents      DocumentEntreprise[]
+  references     ReferenceChantier[]
 
   @@map("users")
 }
@@ -429,4 +431,52 @@ model ProfilActivite {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("profils_activite")
+}
+
+enum CategorieDocument {
+  KBIS
+  URSSAF
+  ATTESTATION_FISCALE
+  ASSURANCE_DECENNALE
+  QUALIFICATION
+  CV_MOYENS
+  AUTRE
+}
+
+model DocumentEntreprise {
+  id             String            @id @default(cuid())
+  userId         String            @map("user_id")
+  categorie      CategorieDocument
+  titre          String
+  nomFichier     String            @map("nom_fichier")
+  cheminStockage String            @map("chemin_stockage")
+  mimeType       String            @map("mime_type")
+  tailleOctets   Int               @map("taille_octets")
+  dateEmission   DateTime?         @map("date_emission")
+  dateValidite   DateTime?         @map("date_validite")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  updatedAt      DateTime          @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, categorie])
+  @@map("documents_entreprise")
+}
+
+model ReferenceChantier {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  titre         String
+  maitreOuvrage String   @map("maitre_ouvrage")
+  montant       Int?
+  annee         Int?
+  corpsEtat     String[] @default([]) @map("corps_etat")
+  description   String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("references_chantier")
 }

@@ -8,3 +8,5 @@ dist/
 .DS_Store
 .scratch/
 apps/web/cypress/screenshots/
+
+.storage/
