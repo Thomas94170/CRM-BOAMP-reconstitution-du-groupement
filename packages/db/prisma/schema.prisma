@@ -336,10 +336,29 @@ model Candidature {
   createdAt   DateTime          @default(now()) @map("created_at")
   updatedAt   DateTime          @updatedAt @map("updated_at")
 
-  operation OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  operation  OperationBTP @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  dossierDce DossierDce?
 
   @@index([statut])
   @@map("candidatures")
+}
+
+model DossierDce {
+  id                      String   @id @default(cuid())
+  candidatureId           String   @unique @map("candidature_id")
+  fichiersJson            Json     @default("[]") @map("fichiers_json")
+  texteExtrait            String?  @map("texte_extrait")
+  analyseJson             Json?    @map("analyse_json")
+  statutAnalyse           String   @default("EN_ATTENTE") @map("statut_analyse")
+  erreurAnalyse           String?  @map("erreur_analyse")
+  brouillonMemoire        String?  @map("brouillon_memoire")
+  rapportVerificationJson Json?    @map("rapport_verification_json")
+  createdAt               DateTime @default(now()) @map("created_at")
+  updatedAt               DateTime @updatedAt @map("updated_at")
+
+  candidature Candidature @relation(fields: [candidatureId], references: [id], onDelete: Cascade)
+
+  @@map("dossiers_dce")
 }
 
 model PermisSitadel {

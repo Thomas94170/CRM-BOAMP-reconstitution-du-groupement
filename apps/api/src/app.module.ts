@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { CoffreFortModule } from './coffre-fort/coffre-fort.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { ContactsModule } from './contacts/contacts.module';
+import { DceModule } from './dce/dce.module';
 import { DpeModule } from './dpe/dpe.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { HealthController } from './health.controller';
@@ -23,6 +24,7 @@ import { WatchlistsModule } from './watchlists/watchlists.module';
     AuthModule,
     CoffreFortModule,
     ContactsModule,
+    DceModule,
     DpeModule,
     EmbeddingsModule,
     IngestionModule,
