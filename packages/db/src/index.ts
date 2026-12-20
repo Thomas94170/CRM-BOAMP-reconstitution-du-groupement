@@ -28,4 +28,5 @@ export type {
   ProfilActivite,
   DocumentEntreprise,
   ReferenceChantier,
+  DossierDce,
 } from '@prisma/client';

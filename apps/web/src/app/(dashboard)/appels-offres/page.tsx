@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, CheckSquare, Copy, ExternalLink, Mail, Phone, RefreshCw, Search } from 'lucide-react';
 import { OperationBtpSummary, StatutCandidature } from '@crm/shared';
+import { AtelierDcePanel } from '@/components/dce/atelier-dce-panel';
 import { apiFetch } from '@/lib/api-client';
 
 const CANDIDATURE_BADGE: Record<StatutCandidature, { label: string; classes: string }> = {
@@ -449,6 +450,14 @@ export default function AppelsOffresMapaPage() {
                 {savingCand ? 'Enregistrement...' : 'Enregistrer le suivi'}
               </button>
             </div>
+
+            {selected.candidature ? (
+              <AtelierDcePanel candidatureId={selected.candidature.id} />
+            ) : (
+              <div className="rounded-md border border-dashed border-slate-300 p-3 text-[11px] text-slate-500">
+                Enregistrez d&apos;abord le suivi de candidature ci-dessus pour activer l&apos;Atelier Dossier IA (upload &amp; analyse DCE).
+              </div>
+            )}
           </div>
         ) : (
           <div className="text-xs text-slate-400">Sélectionnez une consultation pour préparer votre candidature.</div>
