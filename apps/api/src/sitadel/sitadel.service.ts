@@ -1,4 +1,11 @@
-import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { PermisSitadel, Prisma } from '@crm/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { NatureProjetSitadel, normalizeSitadelRow } from './sitadel.normalizer';
@@ -152,10 +159,17 @@ export class SitadelService {
       }
 
       const url = `${baseUrl}/datafiles/${rid}/rows?${params.toString()}`;
-      const res = await fetch(url);
+      let res: Response;
+      try {
+        res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+      } catch (err) {
+        throw new ServiceUnavailableException(
+          `API Sitadel DiDo inaccessible ou expirée : ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        throw new Error(`DiDo Sitadel HTTP ${res.status}: ${body.slice(0, 200)}`);
+        throw new BadGatewayException(`DiDo Sitadel HTTP ${res.status}: ${body.slice(0, 200)}`);
       }
 
       const json = (await res.json()) as { data?: Array<Record<string, unknown>> };

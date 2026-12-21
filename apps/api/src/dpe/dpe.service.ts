@@ -1,4 +1,10 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { BienDpeAdeme, Prisma } from '@crm/db';
 import { PrismaService } from '../prisma/prisma.service';
 import { CategorieDpe, normalizeAdemeDpeRow } from './dpe.normalizer';
@@ -104,10 +110,19 @@ export class DpeService {
         sort: '-date_etablissement_dpe',
       });
 
-      const res = await fetch(`${baseUrl}/datasets/${datasetId}/lines?${params.toString()}`);
+      let res: Response;
+      try {
+        res = await fetch(`${baseUrl}/datasets/${datasetId}/lines?${params.toString()}`, {
+          signal: AbortSignal.timeout(15_000),
+        });
+      } catch (err) {
+        throw new ServiceUnavailableException(
+          `API ADEME DPE inaccessible ou expirée : ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
       if (!res.ok) {
         const body = await res.text().catch(() => '');
-        throw new Error(`ADEME DPE HTTP ${res.status}: ${body.slice(0, 200)}`);
+        throw new BadGatewayException(`ADEME DPE HTTP ${res.status}: ${body.slice(0, 200)}`);
       }
 
       const payload = (await res.json()) as { results?: Array<Record<string, unknown>> };

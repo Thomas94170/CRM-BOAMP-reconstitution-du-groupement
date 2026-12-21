@@ -1,4 +1,9 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ZodType } from 'zod';
 import {
   LlmConfig,
@@ -137,9 +142,14 @@ export class LlmService {
 
   private stripCodeFences(raw: string): string {
     const trimmed = raw.trim();
-    const fencedMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    const fencedMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
     if (fencedMatch) {
       return fencedMatch[1].trim();
+    }
+    const firstBrace = trimmed.indexOf('{');
+    const lastBrace = trimmed.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return trimmed.slice(firstBrace, lastBrace + 1);
     }
     return trimmed;
   }
@@ -179,7 +189,9 @@ export class LlmService {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
-      throw new Error(`LLM (${config.provider}) HTTP ${response.status}: ${errorText.slice(0, 300)}`);
+      throw new BadGatewayException(
+        `LLM (${config.provider}) HTTP ${response.status}: ${errorText.slice(0, 300)}`,
+      );
     }
 
     const payload = (await response.json()) as {
@@ -219,7 +231,9 @@ export class LlmService {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
-      throw new Error(`LLM (anthropic) HTTP ${response.status}: ${errorText.slice(0, 300)}`);
+      throw new BadGatewayException(
+        `LLM (anthropic) HTTP ${response.status}: ${errorText.slice(0, 300)}`,
+      );
     }
 
     const payload = (await response.json()) as {
@@ -241,6 +255,15 @@ export class LlmService {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await fetch(url, { ...init, signal: controller.signal });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ServiceUnavailableException(
+          `Délai d'attente dépassé (${timeoutMs} ms) lors de l'appel au serveur LLM.`,
+        );
+      }
+      throw new ServiceUnavailableException(
+        `Serveur LLM inaccessible (${url}) : ${err instanceof Error ? err.message : String(err)}`,
+      );
     } finally {
       clearTimeout(timer);
     }
