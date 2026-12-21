@@ -1,4 +1,4 @@
-import { ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, ServiceUnavailableException } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
@@ -85,5 +85,20 @@ describe('StorageService (local & Cloudflare R2)', () => {
 
     await service.deleteFile(saved.storageKey);
     expect(sendMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('throws BadGatewayException with clear message when R2 upload fails', async () => {
+    process.env.STORAGE_DRIVER = 'r2';
+    process.env.R2_ACCOUNT_ID = 'acc-123';
+    process.env.R2_ACCESS_KEY_ID = 'key-123';
+    process.env.R2_SECRET_ACCESS_KEY = 'sec-123';
+    process.env.R2_BUCKET_NAME = 'crm-btp-vault';
+
+    sendMock.mockRejectedValueOnce(new Error('Network timeout'));
+
+    const service = new StorageService();
+    await expect(
+      service.saveFile('user-1', 'urssaf.pdf', Buffer.from('R2-DATA')),
+    ).rejects.toThrow(BadGatewayException);
   });
 });

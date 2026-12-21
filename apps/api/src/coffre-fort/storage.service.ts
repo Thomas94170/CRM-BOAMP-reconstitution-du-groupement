@@ -4,7 +4,12 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import { Injectable, ServiceUnavailableException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
@@ -13,6 +18,7 @@ export type StorageDriver = 'local' | 'r2';
 
 @Injectable()
 export class StorageService {
+  private readonly logger = new Logger(StorageService.name);
   private s3Client: S3Client | null = null;
 
   getDriver(): StorageDriver {
@@ -67,6 +73,7 @@ export class StorageService {
       this.s3Client = new S3Client({
         region: 'auto',
         endpoint: cfg.endpoint,
+        maxAttempts: 3,
         credentials: {
           accessKeyId: cfg.accessKeyId,
           secretAccessKey: cfg.secretAccessKey,
@@ -87,14 +94,22 @@ export class StorageService {
 
     if (this.getDriver() === 'r2') {
       const { client, bucket } = this.getS3Client();
-      await client.send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: storageKey,
-          Body: buffer,
-          ContentType: contentType,
-        }),
-      );
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: storageKey,
+            Body: buffer,
+            ContentType: contentType,
+          }),
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.error(`Échec upload Cloudflare R2 (${storageKey}): ${msg}`);
+        throw new BadGatewayException(
+          `Échec de l'envoi du document vers Cloudflare R2 après 3 tentatives : ${msg}`,
+        );
+      }
       return { storageKey, size: buffer.length };
     }
 
@@ -111,17 +126,25 @@ export class StorageService {
   async readFile(storageKey: string): Promise<Buffer> {
     if (this.getDriver() === 'r2') {
       const { client, bucket } = this.getS3Client();
-      const res = await client.send(
-        new GetObjectCommand({
-          Bucket: bucket,
-          Key: storageKey,
-        }),
-      );
-      if (!res.Body) {
-        throw new Error(`Objet R2 vide ou introuvable : ${storageKey}`);
+      try {
+        const res = await client.send(
+          new GetObjectCommand({
+            Bucket: bucket,
+            Key: storageKey,
+          }),
+        );
+        if (!res.Body) {
+          throw new Error(`Objet R2 vide ou introuvable : ${storageKey}`);
+        }
+        const bytes = await res.Body.transformToByteArray();
+        return Buffer.from(bytes);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.error(`Échec lecture Cloudflare R2 (${storageKey}): ${msg}`);
+        throw new BadGatewayException(
+          `Impossible de récupérer le document depuis Cloudflare R2 : ${msg}`,
+        );
       }
-      const bytes = await res.Body.transformToByteArray();
-      return Buffer.from(bytes);
     }
 
     const targetPath = this.resolveSafePath(storageKey);
