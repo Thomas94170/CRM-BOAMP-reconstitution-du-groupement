@@ -40,9 +40,14 @@ export class StorageService {
     secretAccessKey: string;
   } {
     const accountId = process.env.R2_ACCOUNT_ID?.trim() || '';
+    const rawEndpoint = process.env.R2_ENDPOINT?.trim() || '';
     const endpoint =
-      process.env.R2_ENDPOINT?.trim() ||
-      (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : '');
+      rawEndpoint ||
+      (accountId.startsWith('http://') || accountId.startsWith('https://')
+        ? accountId
+        : accountId
+          ? `https://${accountId}.r2.cloudflarestorage.com`
+          : '');
     const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim() || '';
     const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim() || '';
     const bucket = process.env.R2_BUCKET_NAME?.trim() || '';
