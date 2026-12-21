@@ -2,12 +2,10 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Building2, Lock, Mail } from 'lucide-react';
 import { apiFetch, ApiError } from '@/lib/api-client';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -22,8 +20,7 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
-      router.push('/');
-      router.refresh();
+      window.location.assign('/');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erreur de connexion');
     } finally {

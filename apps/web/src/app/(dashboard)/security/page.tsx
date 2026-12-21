@@ -14,6 +14,10 @@ export default function SecuritySettingsPage() {
     e.preventDefault();
     setMessage(null);
     setError(null);
+    if (newPassword.length < 8) {
+      setError('Le nouveau mot de passe doit contenir au moins 8 caractères.');
+      return;
+    }
     setLoading(true);
     try {
       await apiFetch('/auth/change-password', {
@@ -66,7 +70,6 @@ export default function SecuritySettingsPage() {
             <input
               type="password"
               required
-              minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-600"

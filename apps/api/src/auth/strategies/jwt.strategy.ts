@@ -5,8 +5,8 @@ import { Request } from 'express';
 import { UserSession } from '@crm/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 
-export const ACCESS_COOKIE_NAME = 'access_token';
-export const REFRESH_COOKIE_NAME = 'refresh_token';
+export const ACCESS_COOKIE_NAME = 'crm_access_token';
+export const REFRESH_COOKIE_NAME = 'crm_refresh_token';
 
 interface JwtPayload {
   sub: string;
